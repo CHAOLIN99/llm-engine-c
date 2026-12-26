@@ -1,7 +1,7 @@
 #ifndef MODEL_H
 #define MODEL_H
 
-#include <stddef.h>
+#include "file.h"
 
 // Weights point into the memory-mapped file. Per-layer weights hold all layers back to back.
 struct model {
@@ -20,8 +20,7 @@ struct model {
     const float *final_norm;     // [dim]
     const float *output;         // [vocab][dim]; the embedding when the file has no separate one
 
-    void *map;
-    size_t map_size;
+    struct file file;
 };
 
 // Returns NULL, or what is wrong with the file. Close the model only after success.

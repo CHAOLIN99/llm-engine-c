@@ -6,7 +6,7 @@ Agent instructions (`CLAUDE.md` is a symlink to this file). Budget: 80 lines, ch
 
 ## What is here
 
-`src/` has the model file loader and the plain matrix-vector kernel, tested from `tests/`. There is no program to run yet.
+`src/` has the model file loader, the tokenizer and the plain matrix-vector kernel, tested from `tests/`. There is no program to run yet.
 
 ## Commands
 
@@ -31,6 +31,7 @@ sh scripts/deep-clean-due.sh   # merged PRs since the last deep clean
 ## Gotchas
 
 - stories260K shares key/value heads and stories15M does not. Test both.
+- Sentencepiece rewrites some text before encoding; the `.bin` tokenizers do not say so, and we do not copy it. tok512 collapses extra spaces and simplifies some characters; both treat `▁` as a space. Avoid such text when comparing.
 - Rotary positions act on neighbouring pairs here. Hugging Face Llama weights are reordered for a different pairing, so its code does not match this file.
 - Accelerate needs `-DACCELERATE_NEW_LAPACK`; without it `cblas_sgemv` is deprecated and `-Werror` fails.
 - Accelerate starts its own threads. `BLASSetThreading` (macOS 15+) turns that off, and only for the thread that calls it.
