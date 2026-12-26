@@ -7,10 +7,15 @@ LLAMA2C=https://raw.githubusercontent.com/karpathy/llama2.c/350e04fe35433e6d2941
 cd "$(dirname "$0")/.."
 mkdir -p models
 
+check() { echo "$1  $2" | shasum -a 256 -c -; }
+
 get() { # name, sha256, url
-  [ -f "models/$1" ] || curl -fL --progress-bar -o "models/$1.part" "$3"
-  [ -f "models/$1" ] || mv "models/$1.part" "models/$1"
-  echo "$2  models/$1" | shasum -a 256 -c -
+  if [ ! -f "models/$1" ]; then
+    curl -fL --progress-bar -o "models/$1.part" "$3"
+    check "$2" "models/$1.part"
+    mv "models/$1.part" "models/$1"
+  fi
+  check "$2" "models/$1"
 }
 
 get stories260K.bin b0a507e7ad0f626624f17112325e66691f9076d622e1d3274d103d00299f2696 $MODELS/stories260K/stories260K.bin
