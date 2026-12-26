@@ -15,9 +15,17 @@ bool session_open(struct session *s, const struct model *m) {
         float **start;
         size_t count;
     } parts[] = {
-        {&s->keys, cache},   {&s->values, cache}, {&s->state, dim},      {&s->normed, dim},
-        {&s->query, dim},    {&s->mixed, dim},    {&s->change, dim},     {&s->gate, hidden},
-        {&s->up, hidden},    {&s->scores, context}, {&s->logits, (size_t)m->vocab},
+        {&s->keys, cache},
+        {&s->values, cache},
+        {&s->state, dim},
+        {&s->normed, dim},
+        {&s->query, dim},
+        {&s->mixed, dim},
+        {&s->change, dim},
+        {&s->gate, hidden},
+        {&s->up, hidden},
+        {&s->scores, context},
+        {&s->logits, (size_t)m->vocab},
     };
     const size_t count = sizeof parts / sizeof parts[0];
 
@@ -150,10 +158,11 @@ const float *forward(struct session *s, int token, int position) {
     const struct model *m = s->model;
     memcpy(s->state, m->embedding + (long)token * m->dim, (size_t)m->dim * sizeof *s->state);
     for (int layer = 0; layer < m->layers; layer++) {
-        normalize(s->normed, s->state, m->attention_norm + (long)layer * m->dim, m->dim);
+        const long norm = (long)layer * m->dim;
+        normalize(s->normed, s->state, m->attention_norm + norm, m->dim);
         attention(s, layer, position);
         add(s->state, s->change, m->dim);
-        normalize(s->normed, s->state, m->hidden_norm + (long)layer * m->dim, m->dim);
+        normalize(s->normed, s->state, m->hidden_norm + norm, m->dim);
         feed_forward(s, layer);
         add(s->state, s->change, m->dim);
     }
