@@ -1,10 +1,11 @@
+#include <Accelerate/Accelerate.h>
 #include <float.h>
 #include <math.h>
 
 #include "expect.h"
 #include "kernels.h"
 
-// Two ways of adding the same `cols` products can differ by this much per unit of their total size.
+// Two ways of adding the same `cols` products can differ by about this much per unit of their total size.
 static float rounding(int cols) {
     return (float)cols * FLT_EPSILON;
 }
@@ -58,6 +59,7 @@ int main(void) {
 
     EXPECT(matvec_named("plain") == matvec_plain);
     EXPECT(matvec_named("accelerate") != matvec_plain);
+    EXPECT(BLASGetThreading() == BLAS_THREADING_SINGLE_THREADED);
     EXPECT(!matvec_named("fast"));
     puts("kernels ok");
     return 0;
