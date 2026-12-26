@@ -30,16 +30,16 @@ A step that turns out slower is reported too.
 
 ## Results so far
 
-Tokens per second when generating, on one thread. Median of 5 runs. Hot means after 10 minutes of non-stop work.
+Tokens per second when generating, on one thread. Median of 5 runs, with the lowest and highest in brackets. Hot means after 10 minutes of non-stop work. Loss is the average over the first 100 TinyStories validation stories; lower is better.
 
 | Step | Model | Cold | Hot | Peak memory | Weights | Loss per token |
 |---|---|---|---|---|---|---|
-| 1. Plain loops | stories15M | 212 | 204 | 65 MB | 61 MB | 0.8592 |
-| | stories110M | 22.7 | 22.1 | 455 MB | 438 MB | 0.6067 |
+| 1. Plain loops | stories15M | 212 (212-212) | 204 (202-205) | 65 MB | 61 MB | 0.8592 |
+| | stories110M | 22.7 (22.2-22.7) | 22.1 (21.6-22.1) | 455 MB | 438 MB | 0.6067 |
 
 - Reading a prompt is hardly faster than generating yet: 215 and 22.8 tokens per second cold. Both go one token at a time.
-- Compare the loss between steps, not between models: stories15M reads at most 256 tokens of a story, and stories110M up to 1,024.
-- Measured on 2026-12-26 at commit `4c6fb93` on a MacBook Air M4 (Mac16,12, 16 GB, macOS 27.3.1, Apple clang 21.0.0), on battery. Every run is in [results/](results/).
+- The loss is for comparing steps of the same model. It does not say how good a model is, because both may have seen these stories in training.
+- Measured on 2026-12-26 at commit `4c6fb93` on a MacBook Air M4 (Mac16,12, 16 GB, macOS 27.3.1, Apple clang 21.0.0), on battery. Every speed run is in [results/](results/).
 
 ```bash
 python3 tools/bench.py models/stories15M.bin models/stories110M.bin         # cold, about 5 minutes
