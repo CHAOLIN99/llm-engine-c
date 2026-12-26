@@ -3,6 +3,7 @@
 #include <fcntl.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <string.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -14,9 +15,7 @@ static const int32_t MAX_FIELD = 1 << 18;
 
 static const char *read_header(struct model *m, const int32_t *header, bool *separate_output) {
     int32_t fields[HEADER_FIELDS];
-    for (int i = 0; i < HEADER_FIELDS; i++) {
-        fields[i] = header[i];
-    }
+    memcpy(fields, header, sizeof fields);
     *separate_output = fields[5] < 0;
     if (*separate_output && fields[5] >= -MAX_FIELD) {
         fields[5] = -fields[5];

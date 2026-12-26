@@ -1,15 +1,15 @@
 CFLAGS = -std=c17 -O2 -g -Wall -Wextra -Wconversion -Wcast-qual -Wmissing-prototypes -Werror
 SANITIZE = -fsanitize=address,undefined -fno-sanitize-recover=all
+TESTS = $(patsubst tests/%.c,build/%,$(wildcard tests/test_*.c))
 
 .PHONY: verify test unused duplicates complexity clean
 
 verify: test unused duplicates complexity
 
-test: build/test_kernels build/test_model
-	./build/test_kernels
-	./build/test_model
+test: $(TESTS)
+	for t in $(TESTS); do ./$$t || exit 1; done
 
-build/test_%: tests/test_%.c $(wildcard src/*) Makefile
+build/test_%: tests/test_%.c tests/expect.h $(wildcard src/*) Makefile
 	mkdir -p build
 	$(CC) $(CFLAGS) $(SANITIZE) -Isrc $< $(wildcard src/*.c) -o $@
 

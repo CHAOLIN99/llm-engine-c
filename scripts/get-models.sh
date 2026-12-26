@@ -10,12 +10,13 @@ mkdir -p models
 check() { echo "$1  $2" | shasum -a 256 -c -; }
 
 get() { # name, sha256, url
-  if [ ! -f "models/$1" ]; then
+  if [ -f "models/$1" ]; then
+    check "$2" "models/$1"
+  else
     curl -fL --progress-bar -o "models/$1.part" "$3"
     check "$2" "models/$1.part"
     mv "models/$1.part" "models/$1"
   fi
-  check "$2" "models/$1"
 }
 
 get stories260K.bin b0a507e7ad0f626624f17112325e66691f9076d622e1d3274d103d00299f2696 $MODELS/stories260K/stories260K.bin
