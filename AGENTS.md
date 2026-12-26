@@ -6,12 +6,14 @@ Agent instructions (`CLAUDE.md` is a symlink to this file). Budget: 80 lines, ch
 
 ## What is here
 
-Planning docs and repo checks. No engine code yet: `src/` starts with `PLAN.md` M0.
+`src/` has the plain matrix-vector kernel, tested from `tests/`. There is no program to run yet.
 
 ## Commands
 
 ```bash
-sh scripts/check.sh            # THE check. Run before saying "done"; CI runs the same. From M0 it also runs make verify.
+brew install cppcheck uv       # once; npx (Node) is needed too
+sh scripts/check.sh            # THE check. Run before saying "done"; CI runs the same.
+make test                      # only the tests, with sanitizers
 sh scripts/pr-size.sh          # changed lines against origin/main, limit 400
 sh scripts/deep-clean-due.sh   # merged PRs since the last deep clean
 ```
