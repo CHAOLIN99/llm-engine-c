@@ -17,10 +17,10 @@ unused:
 	cppcheck --quiet --std=c17 --enable=warning,performance,portability,unusedFunction --error-exitcode=1 -Isrc src tests
 
 duplicates:
-	npx --yes jscpd@5.4.4 src tests --formats-exts 'c:c,h' --min-lines 8 --threshold 0
+	npx --yes jscpd@5.4.4 src tests tools --formats-exts 'c:c,h' --min-lines 8 --threshold 0
 
 complexity:
-	uvx lizard@1.26.2 -w -C 15 -L 80 -ENS -T max_nested_structures=4 src tests
+	uvx lizard@1.26.2 -w -C 15 -L 80 -ENS -T max_nested_structures=4 src tests tools
 
 clean:
 	rm -rf build
