@@ -16,26 +16,24 @@ It applies the owner's general slop-prevention guide and agent playbook to a C p
 
 ## What it looks like, and what catches it
 
-"M2" and "M3" mark checks that start with that `PLAN.md` milestone.
-
-| Symptom | Caught by | Active |
-|---|---|---|
-| PR too large to review | `scripts/pr-size.sh` in CI | Yes |
-| Agent instructions grow or split into two files | `scripts/check-agent-docs.sh` | Yes |
-| Filler words in the main docs | `scripts/check.sh` | Yes |
-| Claims without evidence | PR template, reviewer | Yes |
-| Leftovers: unused functions and variables | `cppcheck --enable=unusedFunction` (a function used only by a test counts as used), `-Wall -Wextra -Werror` | Yes |
-| A second copy of an existing helper | `jscpd`; the plain and fast kernels are meant to look alike, so any exception for them needs the owner | Yes |
-| Casts that hide a problem | `-Wconversion`, `-Wcast-qual` | Yes |
-| Long or deeply nested functions | `lizard` | Yes |
-| Memory errors and undefined behaviour that happen to work | Tests run with `-fsanitize=address,undefined` | Yes |
-| Data races | Thread tests run with `-fsanitize=thread` | M3 |
-| A speed claim nobody can repeat | Reviewer reruns the command | M2 |
-| Tests that pass whatever the code does | Reviewer breaks the code on purpose; no mutation tool is set up for C | Yes |
-| Comments that repeat the code | Reviewer, deep clean | Yes |
-| Handling for cases that can't happen | Reviewer, deep clean | Yes |
-| An abstraction with one user | Reviewer, deep clean | Yes |
-| Tests that only check that a mock was called | Reviewer, deep clean | Yes |
+| Symptom | Caught by |
+|---|---|
+| PR too large to review | `scripts/pr-size.sh` in CI |
+| Agent instructions grow or split into two files | `scripts/check-agent-docs.sh` |
+| Filler words in the main docs | `scripts/check.sh` |
+| Claims without evidence | PR template, reviewer |
+| Leftovers: unused functions and variables | `cppcheck --enable=unusedFunction` (a function used only by a test counts as used), `-Wall -Wextra -Werror` |
+| A second copy of an existing helper | `jscpd`; the plain and fast kernels are meant to look alike, so any exception for them needs the owner |
+| Casts that hide a problem | `-Wconversion`, `-Wcast-qual` |
+| Long or deeply nested functions | `lizard` |
+| Memory errors and undefined behaviour that happen to work | Tests run with `-fsanitize=address,undefined` |
+| Data races | Thread tests run with `-fsanitize=thread` |
+| A speed claim nobody can repeat | Reviewer reruns the command |
+| Tests that pass whatever the code does | Reviewer breaks the code on purpose; no mutation tool is set up for C |
+| Comments that repeat the code | Reviewer, deep clean |
+| Handling for cases that can't happen | Reviewer, deep clean |
+| An abstraction with one user | Reviewer, deep clean |
+| Tests that only check that a mock was called | Reviewer, deep clean |
 
 These checks report problems; no GitHub rule blocks a merge that ignores them.
 

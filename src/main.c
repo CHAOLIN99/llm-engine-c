@@ -50,7 +50,7 @@ static uint64_t whole_number(const char *text, double smallest) {
 
 static struct options read_options(int argc, char **argv) {
     const char *kernel = "accelerate";
-    int threads = 3; // about the fastest on an M4; more only wait for memory
+    int threads = 3; // the fastest on an M4 when cold; more only wait for memory
     struct options o = {.prompt = "", .count = UINT64_MAX, .sampler = {.temperature = 1, .top_p = 0.9f, .random = 1}};
     for (int c; (c = getopt(argc, argv, "i:n:t:p:s:k:j:")) != -1;) {
         switch (c) {
@@ -68,9 +68,12 @@ static struct options read_options(int argc, char **argv) {
         fputs(USAGE, stderr);
         exit(2);
     }
+    if (threads == 0) {
+        fail("-j", "not a whole number from 1 to 64");
+    }
     o.team = team_open(kernel, threads);
     if (!o.team) {
-        fail(kernel, "not a kernel, or -j is not from 1 to 64");
+        fail(kernel, "not a kernel, or its threads could not start");
     }
     o.model = argv[optind];
     o.tokenizer = argv[optind + 1];

@@ -17,26 +17,37 @@ static int running_threads(void) {
     return (int)count;
 }
 
+// Waits a little, because macOS may still count a thread that was just joined.
+static bool reaches(int threads) {
+    for (int i = 0; i < 1000 && running_threads() != threads; i++) {
+        usleep(1000);
+    }
+    return running_threads() == threads;
+}
+
 // A result must not carry the name of another kernel. These two round differently.
 static void check_kernel(const char *name, bool plain) {
-    float w[288];
-    float x[288];
-    float want;
-    float got;
-    for (int i = 0; i < 288; i++) {
+    enum { FEW = 16 }; // one row alone can round the same by chance
+    float w[FEW * COLS];
+    float x[COLS];
+    float want[FEW];
+    float got[FEW];
+    for (int i = 0; i < FEW * COLS; i++) {
         w[i] = sinf((float)i);
+    }
+    for (int i = 0; i < COLS; i++) {
         x[i] = cosf((float)i * 3);
     }
     struct team *team = team_open(name, 2);
     EXPECT(team);
-    matvec_plain(&want, w, x, 1, 288);
-    team_multiply(team, &got, w, x, 1, 288);
-    EXPECT((got == want) == plain);
+    matvec_plain(want, w, x, FEW, COLS);
+    team_multiply(team, got, w, x, FEW, COLS);
+    EXPECT((memcmp(got, want, sizeof got) == 0) == plain);
     team_close(team);
 }
 
 // Every row must come out as the plain kernel gives it, whoever multiplied it.
-static void check(int threads) {
+static void check(int threads, int others) {
     static float w[ROWS * COLS];
     float x[COLS];
     float want[ROWS];
@@ -44,9 +55,8 @@ static void check(int threads) {
     for (int i = 0; i < ROWS * COLS; i++) {
         w[i] = (float)(rand() % 200 - 100);
     }
-    const int before = running_threads();
     struct team *team = team_open("plain", threads);
-    EXPECT(team && running_threads() == before + threads - 1);
+    EXPECT(team && reaches(others + threads));
     for (int job = 0; job < 300; job++) {
         const int rows = 1 + rand() % ROWS;
         for (int c = 0; c < COLS; c++) {
@@ -70,10 +80,12 @@ int main(void) {
     EXPECT(!team_threads("3abc") && !team_threads("") && !team_threads("65") && !team_threads("4294967299"));
     check_kernel("plain", true);
     check_kernel("accelerate", false);
-    check(1);
-    check(2);
-    check(5);
-    check(16); // more than the cores
+    usleep(50000); // until those threads are gone; the thread sanitizer keeps one of its own
+    const int others = running_threads() - 1;
+    check(1, others);
+    check(2, others);
+    check(5, others);
+    check(16, others); // more than the cores
     puts("team ok");
     return 0;
 }
