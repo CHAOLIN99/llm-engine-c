@@ -11,9 +11,10 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest # Accelerate exists only on macOS
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: brew install cppcheck uv
       - run: sh scripts/check.sh
 
   # Outside contributors cannot add the large-pr label; agents must ask the owner first (AGENTS.md).

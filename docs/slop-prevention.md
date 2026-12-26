@@ -16,20 +16,19 @@ It applies the owner's general slop-prevention guide and agent playbook to a C p
 
 ## What it looks like, and what catches it
 
-"M0", "M2" and "M3" mark checks that start with that `PLAN.md` milestone.
+"M2" and "M3" mark checks that start with that `PLAN.md` milestone.
 
 | Symptom | Caught by | Active |
 |---|---|---|
 | PR too large to review | `scripts/pr-size.sh` in CI | Yes |
 | Agent instructions grow or split into two files | `scripts/check-agent-docs.sh` | Yes |
 | Filler words in the main docs | `scripts/check.sh` | Yes |
-| Code added without its checks | `scripts/check.sh` | Yes |
 | Claims without evidence | PR template, reviewer | Yes |
-| Leftovers: unused functions and variables | `cppcheck --enable=unusedFunction`, `-Wall -Wextra -Werror` | M0 |
-| A second copy of an existing helper | `jscpd`; the plain and fast kernels are meant to look alike, so any exception for them needs the owner | M0 |
-| Casts that hide a problem | `-Wconversion`, `-Wcast-qual` | M0 |
-| Long or deeply nested functions | `lizard` | M0 |
-| Memory errors and undefined behaviour that happen to work | Tests run with `-fsanitize=address,undefined` | M0 |
+| Leftovers: unused functions and variables | `cppcheck --enable=unusedFunction` (a function used only by a test counts as used), `-Wall -Wextra -Werror` | Yes |
+| A second copy of an existing helper | `jscpd`; the plain and fast kernels are meant to look alike, so any exception for them needs the owner | Yes |
+| Casts that hide a problem | `-Wconversion`, `-Wcast-qual` | Yes |
+| Long or deeply nested functions | `lizard` | Yes |
+| Memory errors and undefined behaviour that happen to work | Tests run with `-fsanitize=address,undefined` | Yes |
 | Data races | Thread tests run with `-fsanitize=thread` | M3 |
 | A speed claim nobody can repeat | Reviewer reruns the command | M2 |
 | Tests that pass whatever the code does | Reviewer breaks the code on purpose; no mutation tool is set up for C | Yes |

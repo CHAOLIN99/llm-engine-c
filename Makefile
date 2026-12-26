@@ -1,0 +1,25 @@
+CFLAGS = -std=c17 -O2 -g -Wall -Wextra -Wconversion -Wcast-qual -Wmissing-prototypes -Werror
+SANITIZE = -fsanitize=address,undefined -fno-sanitize-recover=all
+
+.PHONY: verify test unused duplicates complexity clean
+
+verify: test unused duplicates complexity
+
+test: build/test_kernels
+	./build/test_kernels
+
+build/test_kernels: tests/test_kernels.c src/kernels.c src/kernels.h Makefile
+	mkdir -p build
+	$(CC) $(CFLAGS) $(SANITIZE) -Isrc tests/test_kernels.c src/kernels.c -o $@
+
+unused:
+	cppcheck --quiet --std=c17 --enable=warning,performance,portability,unusedFunction --error-exitcode=1 -Isrc src tests
+
+duplicates:
+	npx --yes jscpd@5.4.4 src tests --min-lines 8 --threshold 0
+
+complexity:
+	uvx lizard@1.26.2 -w -C 15 -L 80 -ENS -T max_nested_structures=4 src tests
+
+clean:
+	rm -rf build

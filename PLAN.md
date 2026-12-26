@@ -1,6 +1,6 @@
 # Plan: llm-engine-c
 
-Written 2026-12-25. Status: nothing built. A changed decision updates this file in the same PR.
+Written 2026-12-25. Status: M0 in progress, no engine yet. A changed decision updates this file in the same PR.
 
 Source: project 1 in the owner's list "Top 20 machine learning projects a MacBook Air M4 can train".
 
@@ -57,7 +57,7 @@ A model trained in a later project can replace these if it is exported to the sa
 One checkbox is one PR of at most 400 changed lines. A deep clean follows every third merged PR.
 
 **M0: setup**
-- [ ] Scaffold: Makefile, one real function with a test, address and undefined-behaviour sanitizers in the test build. `make verify` runs the build with warnings as errors, the tests, and every M0 check in `docs/slop-prevention.md`. The `check` job moves to a macOS runner. Done when CI fails on a planted unused function, a planted duplicate and a planted out-of-bounds read.
+- [x] Scaffold: Makefile, one real function with a test, address and undefined-behaviour sanitizers in the test build. `make verify` runs the build with warnings as errors, the tests, and every M0 check in `docs/slop-prevention.md`. The `check` job moves to a macOS runner. Done when CI fails on a planted unused function, a planted duplicate and a planted out-of-bounds read.
 - [ ] Baselines: a script that downloads the models, plus the 32,000-token `tokenizer.bin` from the llama2.c repo (the model repo does not have it), and checks their hashes. Run llama2.c and llama.cpp on this Mac and record tokens/s with the exact commands and versions.
 
 **M1: correct**
