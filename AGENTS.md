@@ -14,6 +14,7 @@ Agent instructions (`CLAUDE.md` is a symlink to this file). Budget: 80 lines, ch
 brew install cppcheck uv       # once; npx (Node) is needed too
 sh scripts/check.sh            # THE check. Run before saying "done"; CI runs the same.
 make test                      # only the tests, with sanitizers
+sh scripts/get-models.sh       # models and tokenizers into models/, about 500 MB
 sh scripts/pr-size.sh          # changed lines against origin/main, limit 400
 sh scripts/deep-clean-due.sh   # merged PRs since the last deep clean
 ```
@@ -35,7 +36,7 @@ sh scripts/deep-clean-due.sh   # merged PRs since the last deep clean
 - Rotary positions act on neighbouring pairs here. Hugging Face Llama weights are reordered for a different pairing, so its code does not match this file.
 - Accelerate needs `-DACCELERATE_NEW_LAPACK`; without it `cblas_sgemv` is deprecated and `-Werror` fails.
 - Accelerate starts its own threads. `BLASSetThreading` (macOS 15+) turns that off, and only for the thread that calls it.
-- `-ffast-math` changes results between builds. Do not use it in the reference build.
+- `-Ofast` and `-ffast-math` made llama2.c 5 times faster here, but they change results. Never use them in the reference build.
 - `ru_maxrss` is in bytes on macOS and in kilobytes on Linux.
 - This Mac has 4 fast and 6 efficient cores, so 10 equal shares wait for the slowest core.
 - With no fan, the GPU lost about 40% of its speed within 4 minutes. The CPU has not been measured; assume it slows too.

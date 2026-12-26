@@ -1,6 +1,6 @@
 # Plan: llm-engine-c
 
-Written 2026-12-25. Status: M0 in progress, no engine yet. A changed decision updates this file in the same PR.
+Written 2026-12-25. Status: M0 done, no engine yet. A changed decision updates this file in the same PR.
 
 Source: project 1 in the owner's list "Top 20 machine learning projects a MacBook Air M4 can train".
 
@@ -17,7 +17,7 @@ A C program that loads a small open model and generates text, then gets faster i
 | [llama2.c](https://github.com/karpathy/llama2.c) | The same models in one C file, with 8-bit weights | Speed baseline, second opinion on output |
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) | Many models, many formats, GPU | Upper reference for speed |
 
-Neither has been run on this Mac yet. llama2.c's README reports about 110 tokens/s for the 15M model on an M1 MacBook Air; that is the first target. **The engine is written without copying from either.** What this adds is the step-by-step measurement, including on a hot, fanless machine.
+Measured on this Mac in [docs/baselines.md](docs/baselines.md). On the 15M model llama2.c generates about 200 tokens/s with `-O3`, the first target, and about 990 with `-Ofast`, the target for our single-threaded kernels. llama.cpp reaches about 1,140 on 4 threads. **The engine is written without copying from either.** What this adds is the step-by-step measurement, including on a hot, fanless machine.
 
 ## 3. Models
 
@@ -58,7 +58,7 @@ One checkbox is one PR of at most 400 changed lines. A deep clean follows every 
 
 **M0: setup**
 - [x] Scaffold: Makefile, one real function with a test, address and undefined-behaviour sanitizers in the test build. `make verify` runs the build with warnings as errors, the tests, and every M0 check in `docs/slop-prevention.md`. The `check` job moves to a macOS runner. Done when CI fails on a planted unused function, a planted duplicate and a planted out-of-bounds read.
-- [ ] Baselines: a script that downloads the models, plus the 32,000-token `tokenizer.bin` from the llama2.c repo (the model repo does not have it), and checks their hashes. Run llama2.c and llama.cpp on this Mac and record tokens/s with the exact commands and versions.
+- [x] Baselines: a script that downloads the models, plus the 32,000-token `tokenizer.bin` from the llama2.c repo (the model repo does not have it), and checks their hashes. Run llama2.c and llama.cpp on this Mac and record tokens/s with the exact commands and versions.
 
 **M1: correct**
 - [ ] Load the model file: header checks, memory-mapped weights, a clear error for a cut-off or wrong file.
