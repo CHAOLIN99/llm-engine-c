@@ -62,7 +62,7 @@ One checkbox is one PR of at most 400 changed lines. A deep clean follows every 
 
 **M1: correct**
 - [x] Load the model file: header checks, memory-mapped weights, a clear error for a cut-off or wrong file.
-- [ ] Tokenizer: encode and decode, tested on accents, emoji and an empty prompt.
+- [x] Tokenizer: encode and decode, tested on accents, emoji and an empty prompt.
 - [ ] PyTorch reference script, with its logits for stories260K committed as a test fixture.
 - [ ] Forward pass with plain loops, matching the reference on stories260K in CI and on stories15M locally.
 - [ ] Generation: greedy, temperature and top-p sampling with a fixed seed. Greedy text matches the sample in the stories260K readme.
