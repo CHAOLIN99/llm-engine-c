@@ -10,7 +10,7 @@ On a Mac with Apple silicon and Xcode's command line tools:
 
 ```bash
 make
-sh scripts/get-models.sh   # about 560 MB
+sh scripts/get-models.sh   # about 580 MB
 ./build/llm -i "Once upon a time, a small robot" models/stories15M.bin models/tokenizer.bin
 ```
 

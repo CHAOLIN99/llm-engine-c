@@ -3,3 +3,5 @@
 `stories260K.logits` is the output of `uv run tools/reference.py models/stories260K.pt tests/fixtures/stories260K.logits`.
 
 `stories260K.txt` is the sample story from that model's readme, also MIT.
+
+`loss.txt` was written for this project. Its expected loss, 0.954385 per token over 565 tokens, was computed once with `forward` from `tools/reference.py` on `stories260K.pt`, with the text encoded by sentencepiece: for each story, the begin token, then at most 512 tokens.
