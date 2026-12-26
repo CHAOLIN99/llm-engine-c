@@ -44,7 +44,7 @@ sh scripts/deep-clean-due.sh   # merged PRs since the last deep clean
 - `ru_maxrss` is in bytes on macOS and in kilobytes on Linux.
 - Measure on a quiet Mac: other builds or agents running at the same time spoil the numbers. Commit first, or the result is marked `-dirty`.
 - This Mac has 4 fast and 6 efficient cores, so 10 equal shares wait for the slowest core.
-- With no fan, the GPU lost about 40% of its speed within 4 minutes. The CPU has not been measured; assume it slows too.
+- With no fan, the GPU lost about 40% of its speed within 4 minutes. One CPU thread lost only 3 to 4% after 10 minutes. More threads have not been measured; assume they lose more.
 
 ## Model routing: cheapest model that does the task well
 

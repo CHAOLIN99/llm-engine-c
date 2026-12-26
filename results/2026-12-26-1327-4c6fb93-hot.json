@@ -1,0 +1,89 @@
+{
+  "date": "2026-12-26 13:04",
+  "command": [
+    "tools/bench.py",
+    "--hot",
+    "models/stories15M.bin",
+    "models/stories110M.bin"
+  ],
+  "commit": "4c6fb93",
+  "build": "cc -std=c17 -O2 -g -Wall -Wextra -Wconversion -Wcast-qual -Wmissing-prototypes -Werror -Isrc tools/bench.c src/file.c src/forward.c src/kernels.c src/model.c src/sample.c src/tokenizer.c -o build/bench",
+  "state": "hot",
+  "threads": 1,
+  "pause_seconds": 0,
+  "machine": {
+    "chip": "Apple M4",
+    "model": "Mac16,12",
+    "macos": "27.3.1",
+    "compiler": "Apple clang version 21.0.0 (clang-2100.5.3.3)",
+    "power": "Now drawing from 'Battery Power'",
+    "low_power_mode": false,
+    "load_average": "{ 1.53 1.82 2.18 }"
+  },
+  "results": {
+    "models/stories15M.bin": [
+      {
+        "prompt_tokens_per_second": 208.66,
+        "generated_tokens_per_second": 204.66,
+        "peak_memory_bytes": 65306624,
+        "weights_bytes": 60816028
+      },
+      {
+        "prompt_tokens_per_second": 208.62,
+        "generated_tokens_per_second": 202.05,
+        "peak_memory_bytes": 65306624,
+        "weights_bytes": 60816028
+      },
+      {
+        "prompt_tokens_per_second": 207.21,
+        "generated_tokens_per_second": 203.82,
+        "peak_memory_bytes": 65306624,
+        "weights_bytes": 60816028
+      },
+      {
+        "prompt_tokens_per_second": 207.57,
+        "generated_tokens_per_second": 204.39,
+        "peak_memory_bytes": 65306624,
+        "weights_bytes": 60816028
+      },
+      {
+        "prompt_tokens_per_second": 207.43,
+        "generated_tokens_per_second": 204.0,
+        "peak_memory_bytes": 65306624,
+        "weights_bytes": 60816028
+      }
+    ],
+    "models/stories110M.bin": [
+      {
+        "prompt_tokens_per_second": 22.21,
+        "generated_tokens_per_second": 22.12,
+        "peak_memory_bytes": 454672384,
+        "weights_bytes": 438381596
+      },
+      {
+        "prompt_tokens_per_second": 22.21,
+        "generated_tokens_per_second": 21.59,
+        "peak_memory_bytes": 454672384,
+        "weights_bytes": 438381596
+      },
+      {
+        "prompt_tokens_per_second": 22.2,
+        "generated_tokens_per_second": 22.12,
+        "peak_memory_bytes": 454672384,
+        "weights_bytes": 438381596
+      },
+      {
+        "prompt_tokens_per_second": 22.18,
+        "generated_tokens_per_second": 22.05,
+        "peak_memory_bytes": 454672384,
+        "weights_bytes": 438381596
+      },
+      {
+        "prompt_tokens_per_second": 21.32,
+        "generated_tokens_per_second": 22.02,
+        "peak_memory_bytes": 454672384,
+        "weights_bytes": 438381596
+      }
+    ]
+  }
+}

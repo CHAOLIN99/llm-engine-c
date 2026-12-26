@@ -1,6 +1,6 @@
 # Plan: llm-engine-c
 
-Written 2026-12-25. Status: M2 in progress. The engine writes stories; no speed is recorded yet. A changed decision updates this file in the same PR.
+Written 2026-12-25. Status: M2 done, M3 next. The plain loops are measured; the numbers are in the README. A changed decision updates this file in the same PR.
 
 Source: project 1 in the owner's list "Top 20 machine learning projects a MacBook Air M4 can train".
 
@@ -70,7 +70,7 @@ One checkbox is one PR of at most 400 changed lines. A deep clean follows every 
 **M2: measure**
 - [x] `bench` command following section 5, writing one JSON file per run with chip, macOS and compiler versions.
 - [x] Quality loss command.
-- [ ] Record the plain-loop numbers as step 1, measured on `main`: a squash merge would drop the commit they name.
+- [x] Record the plain-loop numbers as step 1, measured on `main`: a squash merge would drop the commit they name.
 
 **M3: faster**
 - [ ] Accelerate kernels, single-threaded and with its own threading.
