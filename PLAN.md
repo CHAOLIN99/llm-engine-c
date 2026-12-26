@@ -1,6 +1,6 @@
 # Plan: llm-engine-c
 
-Written 2026-12-25. Status: M2 done, M3 next. The plain loops are measured; the numbers are in the README. A changed decision updates this file in the same PR.
+Written 2026-12-25. Status: M3 in progress. The plain loops are measured; the numbers are in the README. A changed decision updates this file in the same PR.
 
 Source: project 1 in the owner's list "Top 20 machine learning projects a MacBook Air M4 can train".
 
@@ -73,8 +73,9 @@ One checkbox is one PR of at most 400 changed lines. A deep clean follows every 
 - [x] Record the plain-loop numbers as step 1, measured on `main`: a squash merge would drop the commit they name.
 
 **M3: faster**
-- [ ] Accelerate kernels, single-threaded and with its own threading.
-- [ ] Our own threads, compared with Accelerate's. Record speed at 1, 2, 4, 6, 8 and 10 threads.
+- [x] Accelerate kernel, single-threaded. Its own threading is not a separate row: for this operation it never used a second core.
+- [ ] Our own threads.
+- [ ] Record Accelerate at 1, 2, 4, 6, 8 and 10 threads, measured on `main`.
 - [ ] 8-bit weights: file format, converter, kernel.
 - [ ] 4-bit weights: the same.
 
@@ -90,7 +91,7 @@ One checkbox is one PR of at most 400 changed lines. A deep clean follows every 
 |---|---|
 | The Mac slows down when hot, so whichever step runs last looks worse | Shuffled order, cooling time, hot and cold numbers reported separately |
 | Output looks fluent but is subtly wrong | Compare logits, not text |
-| Accelerate starts its own threads, so the "threads" step gets counted twice | Step 2 is measured single-threaded first |
+| Accelerate starts its own threads, so the "threads" step gets counted twice | We tell it not to |
 | The project turns into a small copy of llama.cpp | Section 8, and no step without a row in the table |
 
 ## 8. Not planned

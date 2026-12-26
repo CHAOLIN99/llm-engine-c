@@ -1,15 +1,16 @@
-CFLAGS = -std=c17 -O2 -g -Wall -Wextra -Wconversion -Wcast-qual -Wmissing-prototypes -Werror
+CFLAGS = -std=c17 -O2 -g -DACCELERATE_NEW_LAPACK -Wall -Wextra -Wconversion -Wcast-qual -Wmissing-prototypes -Werror
+LDLIBS = -framework Accelerate
 SANITIZE = -fsanitize=address,undefined -fno-sanitize-recover=all
 PARTS = $(filter-out src/main.c,$(wildcard src/*.c))
 TESTS = $(patsubst tests/%.c,build/%,$(wildcard tests/test_*.c))
 
 build/llm: $(wildcard src/*) Makefile
 	mkdir -p build
-	$(CC) $(CFLAGS) $(wildcard src/*.c) -o $@
+	$(CC) $(CFLAGS) $(wildcard src/*.c) $(LDLIBS) -o $@
 
 build/bench build/loss: build/%: tools/%.c $(wildcard src/*) Makefile
 	mkdir -p build
-	$(CC) $(CFLAGS) -Isrc $< $(PARTS) -o $@
+	$(CC) $(CFLAGS) -Isrc $< $(PARTS) $(LDLIBS) -o $@
 
 .PHONY: verify test test-15m unused duplicates complexity clean
 
@@ -27,15 +28,15 @@ test-15m: build/test_forward
 
 build/test_%: tests/test_%.c tests/expect.h $(wildcard src/*) Makefile
 	mkdir -p build
-	$(CC) $(CFLAGS) $(SANITIZE) -Isrc $< $(PARTS) -o $@
+	$(CC) $(CFLAGS) $(SANITIZE) -Isrc $< $(PARTS) $(LDLIBS) -o $@
 
 build/loss-sanitized: tools/loss.c $(wildcard src/*) Makefile
 	mkdir -p build
-	$(CC) $(CFLAGS) $(SANITIZE) -Isrc $< $(PARTS) -o $@
+	$(CC) $(CFLAGS) $(SANITIZE) -Isrc $< $(PARTS) $(LDLIBS) -o $@
 
 build/llm-sanitized: $(wildcard src/*) Makefile
 	mkdir -p build
-	$(CC) $(CFLAGS) $(SANITIZE) $(wildcard src/*.c) -o $@
+	$(CC) $(CFLAGS) $(SANITIZE) $(wildcard src/*.c) $(LDLIBS) -o $@
 
 unused:
 	cppcheck --quiet --std=c17 --enable=warning,performance,portability,unusedFunction --error-exitcode=1 -Isrc src tests tools
