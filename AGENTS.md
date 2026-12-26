@@ -30,8 +30,6 @@ sh scripts/deep-clean-due.sh   # merged PRs since the last deep clean
 
 ## Gotchas
 
-- `.bin` header: 7 little-endian int32 values. A negative vocabulary size means the output weights are separate; positive means they are the token embeddings.
-- The `.bin` still holds two unused position tables before the output weights. Skip them.
 - stories260K shares key/value heads and stories15M does not. Test both.
 - Rotary positions act on neighbouring pairs here. Hugging Face Llama weights are reordered for a different pairing, so its code does not match this file.
 - Accelerate needs `-DACCELERATE_NEW_LAPACK`; without it `cblas_sgemv` is deprecated and `-Werror` fails.
