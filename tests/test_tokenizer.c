@@ -50,14 +50,12 @@ static void test_encode_decode(void) {
     tokenizer_close(&t);
 }
 
-// One piece that ends exactly where the mapped memory does, so reading a second one would crash.
-static void write_full_page(const char *path) {
-    enum { PAGE = 16384 };
-    static char page[PAGE];
-    const int length = PAGE - 12;
-    memcpy(page + 8, &length, sizeof length);
-    FILE *file = fopen(path, "wb");
-    EXPECT(file && fwrite(page, 1, PAGE, file) == PAGE && fclose(file) == 0);
+static void expect_bad(const char *bytes, size_t size) {
+    static const char *const TEMP = "build/test_tokenizer.bin";
+    FILE *file = fopen(TEMP, "wb");
+    EXPECT(file && fwrite(bytes, 1, size, file) == size && fclose(file) == 0);
+    struct tokenizer t;
+    EXPECT(strstr(tokenizer_open(&t, TEMP, 512), "not a tokenizer"));
 }
 
 static void test_bad_files(void) {
@@ -66,9 +64,15 @@ static void test_bad_files(void) {
     EXPECT(strstr(tokenizer_open(&t, PATH, 259), "too small"));
     EXPECT(strstr(tokenizer_open(&t, PATH, 511), "not a tokenizer"));
     EXPECT(strstr(tokenizer_open(&t, PATH, 513), "not a tokenizer"));
-    write_full_page("build/test_tokenizer.bin");
-    EXPECT(strstr(tokenizer_open(&t, "build/test_tokenizer.bin", 512), "not a tokenizer"));
     EXPECT(strstr(tokenizer_open(&t, "tests/fixtures/stories260K.bin", 512), "not a tokenizer"));
+
+    enum { PAGE = 16384 };
+    static char page[PAGE];
+    expect_bad(page, 4 + 512 * 8); // every piece is empty
+    // One piece that ends exactly where the mapped memory does, so reading a second one would crash.
+    const int length = PAGE - 12;
+    memcpy(page + 8, &length, sizeof length);
+    expect_bad(page, PAGE);
 }
 
 int main(void) {
