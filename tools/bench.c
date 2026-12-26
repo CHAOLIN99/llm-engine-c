@@ -1,0 +1,72 @@
+// Takes one measurement and prints it as JSON. tools/bench.py runs this many times; each run
+// is its own process, so peak memory belongs to one setting.
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/resource.h>
+#include <time.h>
+
+#include "forward.h"
+#include "sample.h"
+#include "tokenizer.h"
+
+static const int PROMPT_TOKENS = 128;
+static const int GENERATED_TOKENS = 200;
+
+static double now(void) {
+    return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9;
+}
+
+static double read_prompt(struct session *s) {
+    const double start = now();
+    for (int position = 0; position < PROMPT_TOKENS; position++) {
+        forward(s, position % s->model->vocab, position); // which tokens they are does not change the work
+    }
+    return PROMPT_TOKENS / (now() - start);
+}
+
+static double generate(struct session *s) {
+    struct sampler likeliest = {.temperature = 0};
+    int token = TOKEN_BEGIN;
+    const double start = now();
+    for (int position = 0; position < GENERATED_TOKENS; position++) {
+        token = sample(&likeliest, forward(s, token, position), s->model->vocab);
+    }
+    return GENERATED_TOKENS / (now() - start);
+}
+
+int main(int argc, char **argv) {
+    if (argc != 3) {
+        fputs("usage: bench model.bin seconds-to-heat-up-first\n", stderr);
+        return 2;
+    }
+    struct model m;
+    struct session s;
+    const char *error = model_open(&m, argv[1]);
+    if (!error && m.context < GENERATED_TOKENS) {
+        error = "the model's context is too short to measure";
+    }
+    if (!error && !session_open(&s, &m)) {
+        error = "not enough memory";
+    }
+    if (error) {
+        fprintf(stderr, "bench: %s: %s\n", argv[1], error);
+        return 1;
+    }
+
+    const double heated = now() + strtod(argv[2], NULL);
+    generate(&s); // the first pass also loads the weights from disk
+    while (now() < heated) {
+        generate(&s);
+    }
+    const double prompt = read_prompt(&s);
+    const double generation = generate(&s);
+
+    struct rusage usage;
+    getrusage(RUSAGE_SELF, &usage);
+    printf("{\"prompt_tokens_per_second\": %.2f, \"generated_tokens_per_second\": %.2f, "
+           "\"peak_memory_bytes\": %ld, \"weights_bytes\": %zu}\n",
+           prompt, generation, usage.ru_maxrss, m.file.size);
+    session_close(&s);
+    model_close(&m);
+    return 0;
+}
