@@ -7,13 +7,18 @@ TEXT=tests/fixtures/loss.txt
 fail() { echo "test_loss: $1"; exit 1; }
 
 # The text has a blank story, which does not count, and one longer than the model's context.
-# PyTorch gives 0.954385 for 565 tokens; see tests/fixtures/README.md.
-result=$("$LOSS" $MODEL $TOKENIZER $TEXT 4) || fail "exit status $?"
-echo "$result" | python3 -c '
+# The expected numbers are PyTorch's; see tests/fixtures/README.md.
+matches() { # stories, tokens, loss
+  result=$("$LOSS" $MODEL $TOKENIZER $TEXT "$1") || fail "exit status $?"
+  echo "$result" | python3 -c '
 import json, sys
 result = json.load(sys.stdin)
-assert (result["stories"], result["tokens"]) == (4, 565), result
-assert abs(result["loss_per_token"] - 0.954385) < 1e-4, result' || fail "differs from PyTorch"
+stories, tokens, loss = map(float, sys.argv[1:])
+assert (result["stories"], result["tokens"]) == (stories, tokens), result
+assert abs(result["loss_per_token"] - loss) < 1e-4, result' "$@" || fail "differs from PyTorch"
+}
+matches 1 26 0.560450
+matches 4 565 0.954385
 
 rejects() { # expected message, arguments...
   want=$1; shift
@@ -22,6 +27,8 @@ rejects() { # expected message, arguments...
 }
 rejects "fewer stories" $MODEL $TOKENIZER $TEXT 5
 rejects "usage" $MODEL $TOKENIZER $TEXT 0
+rejects "usage" $MODEL $TOKENIZER $TEXT 2abc
+rejects "zero byte" $MODEL $TOKENIZER $MODEL 1
 rejects "not a model file" $TOKENIZER $TOKENIZER $TEXT 1
 rejects "not a tokenizer" $MODEL $MODEL $TEXT 1
 

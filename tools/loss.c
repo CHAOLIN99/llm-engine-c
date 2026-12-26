@@ -39,7 +39,7 @@ static void read_story(struct total *total, struct session *s, const int *tokens
 
 // Returns false when there is not enough memory.
 static bool read_text(struct total *total, struct session *s, const struct tokenizer *t,
-                      const struct file *text, int stories) {
+                      const struct file *text, long stories) {
     const char *at = text->bytes;
     const char *end = at + text->size;
     while (at < end && total->stories < stories) {
@@ -74,8 +74,9 @@ static int fail(const char *path, const char *error) {
 }
 
 int main(int argc, char **argv) {
-    const int stories = argc == 5 ? atoi(argv[4]) : 0;
-    if (stories < 1) {
+    char *rest = "";
+    const long stories = argc == 5 ? strtol(argv[4], &rest, 10) : 0;
+    if (stories < 1 || *rest) {
         fputs("usage: loss model.bin tokenizer.bin text.txt stories\n", stderr);
         return 2;
     }
@@ -94,6 +95,9 @@ int main(int argc, char **argv) {
     error = file_open(&text, argv[3], 1);
     if (error) {
         return fail(argv[3], error);
+    }
+    if (memchr(text.bytes, 0, text.size)) {
+        return fail(argv[3], "has a zero byte, which would hide the rest of its story");
     }
     struct total total = {0};
     if (!session_open(&s, &m) || !read_text(&total, &s, &t, &text, stories)) {
