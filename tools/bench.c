@@ -37,8 +37,7 @@ static double generate(struct session *s) {
 }
 
 int main(int argc, char **argv) {
-    const int threads = argc == 5 ? atoi(argv[4]) : 0;
-    struct team *team = threads > 0 ? team_open(argv[3], threads) : NULL;
+    struct team *team = argc == 5 ? team_open(argv[3], team_threads(argv[4])) : NULL;
     if (!team) {
         fputs("usage: bench model.bin seconds-to-heat-up-first plain|accelerate threads\n", stderr);
         return 2;

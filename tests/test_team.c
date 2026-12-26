@@ -1,3 +1,6 @@
+#include <mach/mach.h>
+#include <math.h>
+#include <stdbool.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -6,6 +9,31 @@
 #include "team.h"
 
 enum { ROWS = 1000, COLS = 288 };
+
+static int running_threads(void) {
+    thread_act_array_t list;
+    mach_msg_type_number_t count;
+    EXPECT(task_threads(mach_task_self(), &list, &count) == KERN_SUCCESS);
+    return (int)count;
+}
+
+// A result must not carry the name of another kernel. These two round differently.
+static void check_kernel(const char *name, bool plain) {
+    float w[288];
+    float x[288];
+    float want;
+    float got;
+    for (int i = 0; i < 288; i++) {
+        w[i] = sinf((float)i);
+        x[i] = cosf((float)i * 3);
+    }
+    struct team *team = team_open(name, 2);
+    EXPECT(team);
+    matvec_plain(&want, w, x, 1, 288);
+    team_multiply(team, &got, w, x, 1, 288);
+    EXPECT((got == want) == plain);
+    team_close(team);
+}
 
 // Every row must come out as the plain kernel gives it, whoever multiplied it.
 static void check(int threads) {
@@ -16,8 +44,9 @@ static void check(int threads) {
     for (int i = 0; i < ROWS * COLS; i++) {
         w[i] = (float)(rand() % 200 - 100);
     }
+    const int before = running_threads();
     struct team *team = team_open("plain", threads);
-    EXPECT(team);
+    EXPECT(team && running_threads() == before + threads - 1);
     for (int job = 0; job < 300; job++) {
         const int rows = 1 + rand() % ROWS;
         for (int c = 0; c < COLS; c++) {
@@ -36,7 +65,11 @@ static void check(int threads) {
 }
 
 int main(void) {
-    EXPECT(!team_open("fast", 2));
+    EXPECT(!team_open("fast", 2) && !team_open("plain", 0));
+    EXPECT(team_threads("3") == 3 && team_threads("64") == 64);
+    EXPECT(!team_threads("3abc") && !team_threads("") && !team_threads("65") && !team_threads("4294967299"));
+    check_kernel("plain", true);
+    check_kernel("accelerate", false);
     check(1);
     check(2);
     check(5);

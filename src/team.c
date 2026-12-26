@@ -9,8 +9,10 @@
 #include "kernels.h"
 
 enum {
-    SMALLEST_SHARED = 1 << 16, // below this many weights, handing out the work costs more than it saves
-    SPINS = 1 << 16,           // roughly how long a worker watches for the next job before it sleeps
+    // Fewer weights than this stay on one thread. Set by speed on stories15M: from 2^17 on, its layers
+    // are no longer shared; below 2^16 nothing more is gained.
+    SMALLEST_SHARED = 1 << 16,
+    SPINS = 1 << 16, // roughly how long a worker watches for the next job before it sleeps
 };
 
 struct team {
@@ -103,8 +105,14 @@ void team_multiply(struct team *t, float *out, const float *w, const float *x, i
     }
 }
 
+int team_threads(const char *text) {
+    char *end;
+    const long threads = strtol(text, &end, 10);
+    return *end == '\0' && threads >= 1 && threads <= 64 ? (int)threads : 0;
+}
+
 struct team *team_open(const char *kernel, int threads) {
-    matvec *matvec = matvec_named(kernel);
+    matvec *matvec = threads > 0 ? matvec_named(kernel) : NULL;
     struct team *t = calloc(1, sizeof *t);
     pthread_t *workers = calloc((size_t)threads, sizeof *workers);
     if (!matvec || !t || !workers) {

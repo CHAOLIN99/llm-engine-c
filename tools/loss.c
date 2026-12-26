@@ -76,8 +76,7 @@ static int fail(const char *path, const char *error) {
 int main(int argc, char **argv) {
     char *rest = "";
     const long stories = argc == 7 ? strtol(argv[4], &rest, 10) : 0;
-    const int threads = argc == 7 ? atoi(argv[6]) : 0;
-    struct team *team = threads > 0 ? team_open(argv[5], threads) : NULL;
+    struct team *team = argc == 7 ? team_open(argv[5], team_threads(argv[6])) : NULL;
     if (stories < 1 || *rest || !team) {
         fputs("usage: loss model.bin tokenizer.bin text.txt stories plain|accelerate threads\n", stderr);
         return 2;
