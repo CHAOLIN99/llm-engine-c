@@ -83,6 +83,7 @@ static void test_bad_files(void) {
     expect_error((const int32_t[]){2, 3, 1, 1, 1, INT32_MIN, 5}, 56, "out of range");
     expect_error((const int32_t[]){INT32_MAX, 3, 1, 1, 1, 3, 5}, 56, "out of range");
     expect_error((const int32_t[]){2, 3, 1, 2, 1, 3, 5}, 56, "head counts");
+    expect_error((const int32_t[]){5, 3, 1, 2, 1, 3, 5}, 56, "head counts");
     expect_error((const int32_t[]){12, 3, 1, 3, 2, 3, 5}, 56, "head counts");
     const int32_t largest = 1 << 18;
     expect_error((const int32_t[]){largest, largest, largest, 1, 1, -largest, largest}, 56, "file size");
