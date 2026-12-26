@@ -6,13 +6,14 @@ Agent instructions (`CLAUDE.md` is a symlink to this file). Budget: 80 lines, ch
 
 ## What is here
 
-`src/` has the model file loader, the tokenizer and the forward pass with plain loops, tested from `tests/`. `tools/reference.py` computes the expected logits with PyTorch. There is no program to run yet.
+`build/llm` loads a model and writes text, with plain loops only. `tests/` checks its parts and the program itself. `tools/reference.py` computes the expected logits with PyTorch.
 
 ## Commands
 
 ```bash
 brew install cppcheck uv       # once; npx (Node) is needed too
 sh scripts/check.sh            # THE check. Run before saying "done"; CI runs the same.
+make                           # builds build/llm; run it without arguments for its options
 make test                      # only the tests, with sanitizers
 make test-15m                  # the forward pass on stories15M; needs the next two commands once
 sh scripts/get-models.sh       # models and tokenizers into models/, about 560 MB
