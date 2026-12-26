@@ -53,11 +53,11 @@ static bool read_text(struct total *total, struct session *s, const struct token
             stop--;
         }
         if (at < stop) {
-            char *story = strndup(at, (size_t)(stop - at));
-            int *tokens = story ? malloc((strlen(story) + 1) * sizeof *tokens) : NULL;
-            if (!tokens) {
-                free(story);
-                return false;
+            const size_t length = (size_t)(stop - at);
+            char *story = strndup(at, length);
+            int *tokens = malloc((length + 1) * sizeof *tokens);
+            if (!story || !tokens) {
+                return false; // the program ends here
             }
             read_story(total, s, tokens, tokenizer_encode(t, story, tokens));
             free(tokens);
