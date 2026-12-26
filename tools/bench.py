@@ -8,9 +8,11 @@ Hot: each model first runs for 10 minutes, then is measured with no pauses.
 
 import argparse
 import json
+import os
 import random
 import statistics
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -72,12 +74,15 @@ def main():
     parser.add_argument("--out")
     args = parser.parse_args()
 
-    output("make", "build/bench")
+    subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])  # no sleep while this runs
+    build = output("make", "-B", "build/bench")  # -B: never measure a binary from other code or flags
     commit = output("git", "describe", "--always", "--dirty")
     state = "hot" if args.hot else "cold"
     report = {
         "date": time.strftime("%Y-%m-%d %H:%M"),
+        "command": sys.argv,
         "commit": commit,
+        "build": build.splitlines()[-1],
         "state": state,
         "threads": 1,
         "pause_seconds": 0 if args.hot else args.pause,
@@ -86,7 +91,7 @@ def main():
     report["results"] = hot(args.models, args.runs) if args.hot else cold(args.models, args.runs, args.pause)
 
     path = Path(args.out or f"results/{time.strftime('%Y-%m-%d-%H%M')}-{commit}-{state}.json")
-    path.parent.mkdir(exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, indent=2) + "\n")
     show(report["results"])
     print(f"saved {path}")

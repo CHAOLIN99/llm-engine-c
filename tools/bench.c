@@ -18,20 +18,22 @@ static double now(void) {
 
 static double read_prompt(struct session *s) {
     const double start = now();
-    for (int position = 0; position < PROMPT_TOKENS; position++) {
+    int position = 0;
+    for (; position < PROMPT_TOKENS; position++) {
         forward(s, position % s->model->vocab, position); // which tokens they are does not change the work
     }
-    return PROMPT_TOKENS / (now() - start);
+    return position / (now() - start);
 }
 
 static double generate(struct session *s) {
     struct sampler likeliest = {.temperature = 0};
     int token = TOKEN_BEGIN;
     const double start = now();
-    for (int position = 0; position < GENERATED_TOKENS; position++) {
+    int position = 0;
+    for (; position < GENERATED_TOKENS; position++) {
         token = sample(&likeliest, forward(s, token, position), s->model->vocab);
     }
-    return GENERATED_TOKENS / (now() - start);
+    return position / (now() - start);
 }
 
 int main(int argc, char **argv) {
