@@ -2,7 +2,7 @@
 
 **A language model engine written from scratch in C, made faster one measured step at a time.** It will load a small open model, generate text, and report what each speed-up gained and what it cost, on a MacBook Air M4 with no fan.
 
-> **Status: planning.** There is no engine to build yet. The design and build order are in [PLAN.md](PLAN.md).
+> **Status: setting up.** There is no engine to run yet. The design and build order are in [PLAN.md](PLAN.md).
 
 ## The steps
 
