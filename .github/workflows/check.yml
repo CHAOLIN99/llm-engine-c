@@ -1,0 +1,29 @@
+name: Check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sh scripts/check.sh
+
+  # Outside contributors cannot add the large-pr label; agents must ask the owner first (AGENTS.md).
+  pr-size:
+    if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'large-pr')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - run: sh scripts/pr-size.sh "origin/$BASE_REF"
+        env:
+          BASE_REF: ${{ github.base_ref }}

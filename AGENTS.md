@@ -1,0 +1,70 @@
+# AGENTS.md: llm-engine-c
+
+Agent instructions (`CLAUDE.md` is a symlink to this file). Budget: 80 lines, checked in CI. Only what the code does not tell you. Scope, proofs and milestones: [PLAN.md](PLAN.md). Read it before starting a step; a changed decision updates it in the same PR.
+
+**Optimize for correct output first, then for honest measurements. Speed comes third.**
+
+## What is here
+
+Planning docs and repo checks. No engine code yet: `src/` starts with `PLAN.md` M0.
+
+## Commands
+
+```bash
+sh scripts/check.sh            # THE check. Run before saying "done"; CI runs the same. From M0 it also runs make verify.
+sh scripts/pr-size.sh          # changed lines against origin/main, limit 400
+sh scripts/deep-clean-due.sh   # merged PRs since the last deep clean
+```
+
+## Domain rules
+
+1. **Never copy code from llama2.c or llama.cpp.** Running them for comparison is fine.
+2. **The plain-loop kernels are the reference.** Never optimize or delete them; every faster kernel is tested against them.
+3. **Compare logits, not text.** Fluent output can still be wrong.
+4. **Never raise a tolerance to make a kernel pass.** Find the cause, or ask.
+5. **No speed number without its command, commit, thread count and hot or cold state.** Never compare numbers from different sessions.
+6. **A model file is untrusted input.** Check the header and the file size before using any offset from it.
+
+## Gotchas
+
+- `.bin` header: 7 little-endian int32 values. A negative vocabulary size means the output weights are separate; positive means they are the token embeddings.
+- The `.bin` still holds two unused position tables before the output weights. Skip them.
+- stories260K shares key/value heads and stories15M does not. Test both.
+- Rotary positions act on neighbouring pairs here. Hugging Face Llama weights are reordered for a different pairing, so its code does not match this file.
+- Accelerate needs `-DACCELERATE_NEW_LAPACK`; without it `cblas_sgemv` is deprecated and `-Werror` fails.
+- Accelerate starts its own threads. `BLASSetThreading` (macOS 15+) turns that off, and only for the thread that calls it.
+- `-ffast-math` changes results between builds. Do not use it in the reference build.
+- `ru_maxrss` is in bytes on macOS and in kilobytes on Linux.
+- This Mac has 4 fast and 6 efficient cores, so 10 equal shares wait for the slowest core.
+- With no fan, the GPU lost about 40% of its speed within 4 minutes. The CPU has not been measured; assume it slows too.
+
+## Model routing: cheapest model that does the task well
+
+- **Haiku**: Makefile targets, command-line flags, download scripts, tests from cases already listed, docs.
+- **Sonnet**: file loading, tokenizer, forward pass, Accelerate kernels, unknown-cause bugs, code review.
+- **Opus** (the highest used): threading, the 8-bit and 4-bit formats and kernels, the measurement method, final review before a release.
+- Name the model for every subagent. Move up a tier after two failed attempts. Delegate only when it saves more than the brief costs.
+
+## How to work
+
+- Least code that does the task: no unrequested features, no abstractions for one-time code, no handling for cases that can't happen. Search for an existing helper first; match the surrounding style.
+- Comments explain why; no history narration ("now", "fixed", "Step 1"). Delete dead code and docs that no longer match.
+- Never weaken or delete a test, compiler warning or check to make it pass; never `--no-verify`.
+- Report exact commands and output, and say what was NOT checked. More rules, and which check catches what: [docs/slop-prevention.md](docs/slop-prevention.md). Read it before a review.
+- Context: `.claude/settings.json` makes Claude Code compact at 30%. Finish or hand off the current step before then. In other tools, run `/compact` yourself at 30%.
+
+## Merging: one step = one PR
+
+- One `PLAN.md` checkbox = one branch = one PR, started from the merged `main`, at most 400 changed lines.
+- Clean the PR's own diff first, then rerun `sh scripts/check.sh`. The body follows the template: receipts, what was NOT checked, AI assistance.
+- An agent may merge once CI passes and a separate reviewer agent (never the author) found no open problem: `gh pr merge --squash --delete-branch`. The owner allowed this on 2026-12-25.
+
+## Deep clean: every 3 merged PRs
+
+CI opens a `deep-clean` issue after every 3rd merged PR. **Do it before starting the next step**, as one PR, following [docs/deep-clean.md](docs/deep-clean.md).
+
+## Stop and ask first
+
+- Merging with a failing check or an open review problem, adding the `large-pr` label, changing a rule in this file, or loosening anything in `scripts/` or `.github/`.
+- Changing a tolerance, a weights format or the measurement method.
+- New dependencies, or committing any model other than stories260K.

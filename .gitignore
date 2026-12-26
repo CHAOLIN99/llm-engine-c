@@ -1,0 +1,9 @@
+build/
+models/
+.venv/
+__pycache__/
+*.dSYM/
+.env
+.env.*
+.DS_Store
+.omc/

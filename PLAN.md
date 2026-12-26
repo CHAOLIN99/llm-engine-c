@@ -1,0 +1,97 @@
+# Plan: llm-engine-c
+
+Written 2026-12-25. Status: nothing built. A changed decision updates this file in the same PR.
+
+Source: project 1 in the owner's list "Top 20 machine learning projects a MacBook Air M4 can train".
+
+## 1. Goal
+
+A C program that loads a small open model and generates text, then gets faster in measured steps: plain loops, Accelerate, threads, 8-bit weights, 4-bit weights.
+
+**Success:** a table in the README with tokens per second, peak memory and quality loss for every step, which anyone with the same Mac can reproduce with one command.
+
+## 2. What already exists
+
+| Tool | Covers | Used here for |
+|---|---|---|
+| [llama2.c](https://github.com/karpathy/llama2.c) | The same models in one C file, with 8-bit weights | Speed baseline, second opinion on output |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp) | Many models, many formats, GPU | Upper reference for speed |
+
+Neither has been run on this Mac yet. llama2.c's README reports about 110 tokens/s for the 15M model on an M1 MacBook Air; that is the first target. **The engine is written without copying from either.** What this adds is the step-by-step measurement, including on a hot, fanless machine.
+
+## 3. Models
+
+All from [karpathy/tinyllamas](https://huggingface.co/karpathy/tinyllamas) (MIT). Shapes below were read from the file headers and the model's readme.
+
+| Model | Size | Shape | Used for |
+|---|---|---|---|
+| stories260K | 1 MB | 5 layers, 8 heads sharing 4 key/value heads, 512 tokens | Tests; small enough to commit |
+| stories15M | 61 MB | 6 layers, 6 heads, no sharing, 32,000 tokens | Main benchmark |
+| stories110M | 438 MB | 12 layers, 12 heads, no sharing, 32,000 tokens | Benchmark at a size where memory use matters |
+
+The two smaller models are both needed for correctness: only stories260K exercises shared key/value heads, and only stories15M uses the full vocabulary.
+
+A model trained in a later project can replace these if it is exported to the same file format.
+
+## 4. Design
+
+| Decision | Choice | Why |
+|---|---|---|
+| Language | C17, Apple clang, macOS on Apple silicon | The project is about this machine |
+| Runtime dependencies | Accelerate and pthreads only | Both ship with macOS |
+| Build | One Makefile | One program, few files |
+| Weights | Memory-mapped, read-only | Starts fast, and memory use is easy to explain |
+| Kernels | Plain, Accelerate, 8-bit and 4-bit behind the same function signature, chosen by a flag | Every step stays runnable, so the table can be reproduced |
+| Reference | Our own short PyTorch script in `tools/`, reading the `.pt` file | Reading the `.pt` instead of the `.bin` means a misread file cannot fool both sides |
+| Python | Only in `tools/`, managed with uv | Never needed to run the engine |
+
+## 5. How each claim is proved
+
+- **Correct:** for fixed prompts, the largest difference between our logits and PyTorch's stays under a set tolerance, and the first 200 greedy tokens are identical. Starting guess: 1e-3. M1 measures the real difference and sets it.
+- **Fast:** tokens per second for prompt reading and for generation, reported separately. At least 5 runs per setting, median and range, order shuffled, with cooling time between runs. A 10-minute run gives the hot number.
+- **Small:** size of the weights file, and peak resident memory.
+- **Quality loss:** average loss per token on a fixed part of the TinyStories validation file, compared with the 32-bit weights. Every format reads the same tokens. The models may have seen this text in training, so the number compares formats and says nothing about how good the model is.
+
+## 6. Milestones
+
+One checkbox is one PR of at most 400 changed lines. A deep clean follows every third merged PR.
+
+**M0: setup**
+- [ ] Scaffold: Makefile, one real function with a test, address and undefined-behaviour sanitizers in the test build. `make verify` runs the build with warnings as errors, the tests, and every M0 check in `docs/slop-prevention.md`. The `check` job moves to a macOS runner. Done when CI fails on a planted unused function, a planted duplicate and a planted out-of-bounds read.
+- [ ] Baselines: a script that downloads the models, plus the 32,000-token `tokenizer.bin` from the llama2.c repo (the model repo does not have it), and checks their hashes. Run llama2.c and llama.cpp on this Mac and record tokens/s with the exact commands and versions.
+
+**M1: correct**
+- [ ] Load the model file: header checks, memory-mapped weights, a clear error for a cut-off or wrong file.
+- [ ] Tokenizer: encode and decode, tested on accents, emoji and an empty prompt.
+- [ ] PyTorch reference script, with its logits for stories260K committed as a test fixture.
+- [ ] Forward pass with plain loops, matching the reference on stories260K in CI and on stories15M locally.
+- [ ] Generation: greedy, temperature and top-p sampling with a fixed seed. Greedy text matches the sample in the stories260K readme.
+
+**M2: measure**
+- [ ] `bench` command following section 5, writing one JSON file per run with chip, macOS and compiler versions.
+- [ ] Quality loss command. Record the plain-loop numbers as step 1.
+
+**M3: faster**
+- [ ] Accelerate kernels, single-threaded and with its own threading.
+- [ ] Our own threads, compared with Accelerate's. Record speed at 1, 2, 4, 6, 8 and 10 threads.
+- [ ] 8-bit weights: file format, converter, kernel.
+- [ ] 4-bit weights: the same.
+
+**M4: publish**
+- [ ] Final table and chart in the README, all from one session on one commit, with llama2.c and llama.cpp rerun in that same session.
+- [ ] Write-up: what each step gained, what it cost, and what did not work. Release v0.1.0.
+
+**M5: later, separate decision:** a draft model for faster generation (project 10 in the list), GPU, SME2 instructions, other model families.
+
+## 7. Risks
+
+| Risk | Response |
+|---|---|
+| The Mac slows down when hot, so whichever step runs last looks worse | Shuffled order, cooling time, hot and cold numbers reported separately |
+| Output looks fluent but is subtly wrong | Compare logits, not text |
+| Accelerate starts its own threads, so the "threads" step gets counted twice | Step 2 is measured single-threaded first |
+| The project turns into a small copy of llama.cpp | Section 8, and no step without a row in the table |
+
+## 8. Not planned
+
+Training, a chat interface, a server, Windows or Linux support, models too large for 16 GB of memory.
