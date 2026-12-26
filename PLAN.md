@@ -1,6 +1,6 @@
 # Plan: llm-engine-c
 
-Written 2026-12-25. Status: M0 done, no engine yet. A changed decision updates this file in the same PR.
+Written 2026-12-25. Status: M1 in progress, no engine yet. A changed decision updates this file in the same PR.
 
 Source: project 1 in the owner's list "Top 20 machine learning projects a MacBook Air M4 can train".
 
@@ -61,7 +61,7 @@ One checkbox is one PR of at most 400 changed lines. A deep clean follows every 
 - [x] Baselines: a script that downloads the models, plus the 32,000-token `tokenizer.bin` from the llama2.c repo (the model repo does not have it), and checks their hashes. Run llama2.c and llama.cpp on this Mac and record tokens/s with the exact commands and versions.
 
 **M1: correct**
-- [ ] Load the model file: header checks, memory-mapped weights, a clear error for a cut-off or wrong file.
+- [x] Load the model file: header checks, memory-mapped weights, a clear error for a cut-off or wrong file.
 - [ ] Tokenizer: encode and decode, tested on accents, emoji and an empty prompt.
 - [ ] PyTorch reference script, with its logits for stories260K committed as a test fixture.
 - [ ] Forward pass with plain loops, matching the reference on stories260K in CI and on stories15M locally.
