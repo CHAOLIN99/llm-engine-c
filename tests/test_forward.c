@@ -9,11 +9,10 @@
 static const float TOLERANCE = 1e-4f;
 
 // The logits file comes from tools/reference.py, which describes the format.
-static void check(const struct model *m, const struct file *file, const char *kernel) {
+static void check(const struct model *m, const struct file *file, const char *kernel, int threads) {
     struct session s;
-    matvec *matvec = matvec_named(kernel);
-    EXPECT(matvec && session_open(&s, m, matvec));
-    EXPECT(s.matvec == matvec); // or its results would carry the wrong name
+    struct team *team = team_open(kernel, threads);
+    EXPECT(team && session_open(&s, m, team));
     const int32_t *header = file->bytes;
     const int positions = header[0];
     const int32_t *tokens = header + 2;
@@ -32,9 +31,10 @@ static void check(const struct model *m, const struct file *file, const char *ke
         }
         EXPECT(p + 1 == positions || best == tokens[p + 1]);
     }
-    printf("forward: %s, largest difference from PyTorch %g\n", kernel, (double)worst);
+    printf("forward: %s, %d threads, largest difference from PyTorch %g\n", kernel, threads, (double)worst);
     EXPECT(worst <= TOLERANCE);
     session_close(&s);
+    team_close(team);
 }
 
 int main(int argc, char **argv) {
@@ -43,8 +43,9 @@ int main(int argc, char **argv) {
     struct file file;
     EXPECT(!model_open(&m, argc == 3 ? argv[1] : "tests/fixtures/stories260K.bin"));
     EXPECT(!file_open(&file, argc == 3 ? argv[2] : "tests/fixtures/stories260K.logits", 8));
-    check(&m, &file, "plain");
-    check(&m, &file, "accelerate");
+    check(&m, &file, "plain", 1);
+    check(&m, &file, "accelerate", 1);
+    check(&m, &file, "accelerate", 3);
     file_close(&file);
     model_close(&m);
     puts("forward ok");

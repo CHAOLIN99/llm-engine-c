@@ -6,7 +6,7 @@ Agent instructions (`CLAUDE.md` is a symlink to this file). Budget: 80 lines, ch
 
 ## What is here
 
-`build/llm` loads a model and writes text, multiplying with plain loops or with Accelerate (`-k`). `tests/` checks its parts and the program itself. `tools/` holds the measuring commands (`bench` for speed and memory, `loss` for quality) and `reference.py`, which computes the expected logits with PyTorch.
+`build/llm` loads a model and writes text, multiplying with plain loops or with Accelerate (`-k`), on one or more threads (`-j`). `tests/` checks its parts and the program itself. `tools/` holds the measuring commands (`bench` for speed and memory, `loss` for quality) and `reference.py`, which computes the expected logits with PyTorch.
 
 ## Commands
 
@@ -19,7 +19,7 @@ sh scripts/get-models.sh       # models, tokenizers and stories into models/, ab
 uv run tools/reference.py models/stories15M.pt models/stories15M.logits   # what the engine must match
 make test-15m                  # the forward pass on stories15M; needs the two commands above once
 python3 tools/bench.py models/stories15M.bin   # speed and memory, saved in results/; --hot takes over 10 minutes per model
-make build/loss && ./build/loss models/stories15M.bin models/tokenizer.bin models/TinyStories-valid.txt 100 accelerate   # quality loss
+make build/loss && ./build/loss models/stories15M.bin models/tokenizer.bin models/TinyStories-valid.txt 100 accelerate 3   # quality loss
 sh scripts/pr-size.sh          # changed lines against origin/main, limit 400
 sh scripts/deep-clean-due.sh   # merged PRs since the last deep clean
 ```
@@ -43,7 +43,8 @@ sh scripts/deep-clean-due.sh   # merged PRs since the last deep clean
 - `-Ofast` and `-ffast-math` made llama2.c 5 times faster here, but they change results. Never use them in the reference build.
 - `ru_maxrss` is in bytes on macOS and in kilobytes on Linux.
 - Measure on a quiet Mac: other builds or agents running at the same time spoil the numbers. Commit first, or the result is marked `-dirty`.
-- This Mac has 4 fast and 6 efficient cores, so 10 equal shares wait for the slowest core.
+- This Mac has 4 fast and 6 efficient cores, so 10 equal shares wait for the slowest core. With Accelerate, memory is the limit: 2 threads read about 1.5 times what 1 does, and more add little.
+- stories260K is too small for `team.c` to share its work, so only `test_team` and `make test-15m` test the threads.
 - With no fan, the GPU lost about 40% of its speed within 4 minutes. One thread of plain loops lost only 3 to 4% after 10 minutes (`results/`). Measure every other kernel and thread count; do not assume the same.
 
 ## Model routing: cheapest model that does the task well

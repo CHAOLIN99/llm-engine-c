@@ -15,12 +15,15 @@ static const char *const USAGE =
     "  -t value  temperature: 0 always takes the likeliest token, higher is more varied (default 1)\n"
     "  -p value  choose among the likeliest tokens that together reach this share (default 0.9)\n"
     "  -s seed   the same seed gives the same story (default 1)\n"
-    "  -k name   how to multiply: accelerate, or plain to use the slow reference (default accelerate)\n";
+    "  -k name   how to multiply: accelerate, or plain to use the slow reference (default accelerate)\n"
+    "  -j count  threads that share the work (default 3)\n";
+
+static const double LARGEST = 0x1p53 - 1; // the last whole number a double can tell from the next
 
 struct options {
     const char *model, *tokenizer, *prompt;
     uint64_t count;
-    matvec *matvec;
+    struct team *team;
     struct sampler sampler;
 };
 
@@ -38,9 +41,8 @@ static double number(const char *text, double smallest, double largest) {
     return value;
 }
 
-// The largest value is the last one a double can tell from the next.
-static uint64_t whole_number(const char *text, double smallest) {
-    const double value = number(text, smallest, 0x1p53 - 1);
+static uint64_t whole_number(const char *text, double smallest, double largest) {
+    const double value = number(text, smallest, largest);
     if (value != (double)(uint64_t)value) {
         fail(text, "not a number in the allowed range");
     }
@@ -49,15 +51,17 @@ static uint64_t whole_number(const char *text, double smallest) {
 
 static struct options read_options(int argc, char **argv) {
     const char *kernel = "accelerate";
+    int threads = 3; // about the fastest on an M4; more only wait for memory
     struct options o = {.prompt = "", .count = UINT64_MAX, .sampler = {.temperature = 1, .top_p = 0.9f, .random = 1}};
-    for (int c; (c = getopt(argc, argv, "i:n:t:p:s:k:")) != -1;) {
+    for (int c; (c = getopt(argc, argv, "i:n:t:p:s:k:j:")) != -1;) {
         switch (c) {
         case 'i': o.prompt = optarg; break;
-        case 'n': o.count = whole_number(optarg, 1); break;
+        case 'n': o.count = whole_number(optarg, 1, LARGEST); break;
         case 't': o.sampler.temperature = (float)number(optarg, 0, 100); break;
         case 'p': o.sampler.top_p = (float)number(optarg, 0, 1); break;
-        case 's': o.sampler.random = whole_number(optarg, 0); break;
+        case 's': o.sampler.random = whole_number(optarg, 0, LARGEST); break;
         case 'k': kernel = optarg; break;
+        case 'j': threads = (int)whole_number(optarg, 1, 64); break;
         default: fputs(USAGE, stderr); exit(2);
         }
     }
@@ -65,9 +69,9 @@ static struct options read_options(int argc, char **argv) {
         fputs(USAGE, stderr);
         exit(2);
     }
-    o.matvec = matvec_named(kernel);
-    if (!o.matvec) {
-        fail(kernel, "not a kernel");
+    o.team = team_open(kernel, threads);
+    if (!o.team) {
+        fail(kernel, "not a kernel, or its threads could not start");
     }
     o.model = argv[optind];
     o.tokenizer = argv[optind + 1];
@@ -118,11 +122,12 @@ int main(int argc, char **argv) {
     if (error) {
         fail(o.tokenizer, error);
     }
-    if (!session_open(&s, &m, o.matvec)) {
+    if (!session_open(&s, &m, o.team)) {
         fail(o.model, "not enough memory");
     }
     generate(&s, &t, &o);
     session_close(&s);
+    team_close(o.team);
     tokenizer_close(&t);
     model_close(&m);
     return 0;

@@ -74,8 +74,8 @@ One checkbox is one PR of at most 400 changed lines. A deep clean follows every 
 
 **M3: faster**
 - [x] Accelerate kernel, single-threaded. Its own threading is not a separate row: for this operation it never used a second core on this Mac.
-- [ ] Our own threads.
-- [ ] Record Accelerate at 1, 2, 4, 6, 8 and 10 threads, measured on `main`.
+- [x] Our own threads.
+- [ ] Record Accelerate at 1, 2, 3, 4, 6, 8 and 10 threads, measured on `main`.
 - [ ] 8-bit weights: file format, converter, kernel.
 - [ ] 4-bit weights: the same.
 

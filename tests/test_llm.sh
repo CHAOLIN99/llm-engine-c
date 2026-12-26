@@ -45,6 +45,7 @@ rejects "allowed range" -p 1.5 $MODEL $TOKENIZER
 rejects "allowed range" -n 1.9 $MODEL $TOKENIZER
 rejects "allowed range" -s 9007199254740993 $MODEL $TOKENIZER
 rejects "not a kernel" -k fast $MODEL $TOKENIZER
+rejects "allowed range" -j 0 $MODEL $TOKENIZER
 rejects "not a model file" $TOKENIZER $TOKENIZER
 rejects "not a tokenizer" $MODEL $MODEL
 echo "llm ok"

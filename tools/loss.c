@@ -75,10 +75,11 @@ static int fail(const char *path, const char *error) {
 
 int main(int argc, char **argv) {
     char *rest = "";
-    const long stories = argc == 6 ? strtol(argv[4], &rest, 10) : 0;
-    matvec *kernel = argc == 6 ? matvec_named(argv[5]) : NULL;
-    if (stories < 1 || *rest || !kernel) {
-        fputs("usage: loss model.bin tokenizer.bin text.txt stories plain|accelerate\n", stderr);
+    const long stories = argc == 7 ? strtol(argv[4], &rest, 10) : 0;
+    const int threads = argc == 7 ? atoi(argv[6]) : 0;
+    struct team *team = threads > 0 ? team_open(argv[5], threads) : NULL;
+    if (stories < 1 || *rest || !team) {
+        fputs("usage: loss model.bin tokenizer.bin text.txt stories plain|accelerate threads\n", stderr);
         return 2;
     }
     struct model m;
@@ -101,7 +102,7 @@ int main(int argc, char **argv) {
         return fail(argv[3], "has a zero byte, which would hide the rest of its story");
     }
     struct total total = {0};
-    if (!session_open(&s, &m, kernel) || !read_text(&total, &s, &t, &text, stories)) {
+    if (!session_open(&s, &m, team) || !read_text(&total, &s, &t, &text, stories)) {
         return fail(argv[1], "not enough memory");
     }
     if (total.stories < stories) {
@@ -113,6 +114,7 @@ int main(int argc, char **argv) {
     }
     printf("{\"stories\": %d, \"tokens\": %d, \"loss_per_token\": %.6f}\n", total.stories, total.tokens, average);
     session_close(&s);
+    team_close(team);
     file_close(&text);
     tokenizer_close(&t);
     model_close(&m);
