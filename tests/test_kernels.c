@@ -18,7 +18,7 @@ int main(void) {
     const float x[] = {1, -2, 10};
     const float want[] = {27, 54};
     float out[2];
-    matvec_plain(out, w, x, 2, 3);
+    matvec_plain(out, w, x, 3, 3);
     expect_equal("matvec_plain", out, want, 2);
     puts("kernels ok");
     return 0;
