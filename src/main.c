@@ -14,11 +14,13 @@ static const char *const USAGE =
     "  -n count  stop after this many tokens, prompt included (default: as many as the model allows)\n"
     "  -t value  temperature: 0 always takes the likeliest token, higher is more varied (default 1)\n"
     "  -p value  choose among the likeliest tokens that together reach this share (default 0.9)\n"
-    "  -s seed   the same seed gives the same story (default 1)\n";
+    "  -s seed   the same seed gives the same story (default 1)\n"
+    "  -k name   how to multiply: accelerate, or plain to use the slow reference (default accelerate)\n";
 
 struct options {
     const char *model, *tokenizer, *prompt;
     uint64_t count;
+    matvec *matvec;
     struct sampler sampler;
 };
 
@@ -46,20 +48,26 @@ static uint64_t whole_number(const char *text, double smallest) {
 }
 
 static struct options read_options(int argc, char **argv) {
+    const char *kernel = "accelerate";
     struct options o = {.prompt = "", .count = UINT64_MAX, .sampler = {.temperature = 1, .top_p = 0.9f, .random = 1}};
-    for (int c; (c = getopt(argc, argv, "i:n:t:p:s:")) != -1;) {
+    for (int c; (c = getopt(argc, argv, "i:n:t:p:s:k:")) != -1;) {
         switch (c) {
         case 'i': o.prompt = optarg; break;
         case 'n': o.count = whole_number(optarg, 1); break;
         case 't': o.sampler.temperature = (float)number(optarg, 0, 100); break;
         case 'p': o.sampler.top_p = (float)number(optarg, 0, 1); break;
         case 's': o.sampler.random = whole_number(optarg, 0); break;
+        case 'k': kernel = optarg; break;
         default: fputs(USAGE, stderr); exit(2);
         }
     }
     if (argc - optind != 2) {
         fputs(USAGE, stderr);
         exit(2);
+    }
+    o.matvec = matvec_named(kernel);
+    if (!o.matvec) {
+        fail(kernel, "not a kernel");
     }
     o.model = argv[optind];
     o.tokenizer = argv[optind + 1];
@@ -110,7 +118,7 @@ int main(int argc, char **argv) {
     if (error) {
         fail(o.tokenizer, error);
     }
-    if (!session_open(&s, &m)) {
+    if (!session_open(&s, &m, o.matvec)) {
         fail(o.model, "not enough memory");
     }
     generate(&s, &t, &o);

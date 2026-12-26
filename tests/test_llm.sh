@@ -9,8 +9,10 @@ fail() { echo "test_llm: $1"; exit 1; }
 tell() { story=$("$LLM" "$@" $MODEL $TOKENIZER) || fail "exit status $? from: $*"; }
 
 # The story published with the model.
-tell -t 0 -n 256
-[ "$story" = "$(cat tests/fixtures/stories260K.txt)" ] || fail "the greedy story differs"
+for kernel in plain accelerate; do
+  tell -t 0 -n 256 -k $kernel
+  [ "$story" = "$(cat tests/fixtures/stories260K.txt)" ] || fail "the greedy story differs with $kernel"
+done
 
 tell -s 7; seven=$story
 tell -s 7; [ "$story" = "$seven" ] || fail "the same seed gave two stories"
@@ -42,6 +44,7 @@ rejects "allowed range" -t warm $MODEL $TOKENIZER
 rejects "allowed range" -p 1.5 $MODEL $TOKENIZER
 rejects "allowed range" -n 1.9 $MODEL $TOKENIZER
 rejects "allowed range" -s 9007199254740993 $MODEL $TOKENIZER
+rejects "not a kernel" -k fast $MODEL $TOKENIZER
 rejects "not a model file" $TOKENIZER $TOKENIZER
 rejects "not a tokenizer" $MODEL $MODEL
 echo "llm ok"

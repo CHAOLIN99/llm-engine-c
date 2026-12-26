@@ -37,8 +37,9 @@ static double generate(struct session *s) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 3) {
-        fputs("usage: bench model.bin seconds-to-heat-up-first\n", stderr);
+    matvec *kernel = argc == 4 ? matvec_named(argv[3]) : NULL;
+    if (!kernel) {
+        fputs("usage: bench model.bin seconds-to-heat-up-first plain|accelerate\n", stderr);
         return 2;
     }
     struct model m;
@@ -47,7 +48,7 @@ int main(int argc, char **argv) {
     if (!error && m.context < GENERATED_TOKENS) {
         error = "the model's context is too short to measure";
     }
-    if (!error && !session_open(&s, &m)) {
+    if (!error && !session_open(&s, &m, kernel)) {
         error = "not enough memory";
     }
     if (error) {

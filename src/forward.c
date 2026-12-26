@@ -4,9 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "kernels.h"
-
-bool session_open(struct session *s, const struct model *m) {
+bool session_open(struct session *s, const struct model *m, matvec *matvec) {
     const size_t dim = (size_t)m->dim;
     const size_t hidden = (size_t)m->hidden;
     const size_t context = (size_t)m->context;
@@ -34,6 +32,7 @@ bool session_open(struct session *s, const struct model *m) {
         floats += parts[i].count;
     }
     s->model = m;
+    s->matvec = matvec;
     s->memory = calloc(floats, sizeof(float));
     if (!s->memory) {
         return false;
@@ -115,9 +114,9 @@ static void attention(struct session *s, int layer, int position) {
     float *values = s->values + (long)layer * m->context * shared;
     float *key = keys + (long)position * shared;
 
-    matvec_plain(s->query, m->query + square, s->normed, m->dim, m->dim);
-    matvec_plain(key, m->key + narrow, s->normed, shared, m->dim);
-    matvec_plain(values + (long)position * shared, m->value + narrow, s->normed, shared, m->dim);
+    s->matvec(s->query, m->query + square, s->normed, m->dim, m->dim);
+    s->matvec(key, m->key + narrow, s->normed, shared, m->dim);
+    s->matvec(values + (long)position * shared, m->value + narrow, s->normed, shared, m->dim);
     rotate(s->query, m->heads, size, position);
     rotate(key, m->kv_heads, size, position);
     for (int h = 0; h < m->heads; h++) {
@@ -125,18 +124,18 @@ static void attention(struct session *s, int layer, int position) {
         attend(s->mixed + h * size, s->query + h * size, keys + from, values + from, s->scores, size, shared,
                position);
     }
-    matvec_plain(s->change, m->attention_out + square, s->mixed, m->dim, m->dim);
+    s->matvec(s->change, m->attention_out + square, s->mixed, m->dim, m->dim);
 }
 
 static void feed_forward(struct session *s, int layer) {
     const struct model *m = s->model;
     const long wide = (long)layer * m->dim * m->hidden;
-    matvec_plain(s->gate, m->gate + wide, s->normed, m->hidden, m->dim);
-    matvec_plain(s->up, m->up + wide, s->normed, m->hidden, m->dim);
+    s->matvec(s->gate, m->gate + wide, s->normed, m->hidden, m->dim);
+    s->matvec(s->up, m->up + wide, s->normed, m->hidden, m->dim);
     for (int i = 0; i < m->hidden; i++) {
         s->gate[i] = s->gate[i] / (1.0f + expf(-s->gate[i])) * s->up[i];
     }
-    matvec_plain(s->change, m->down + wide, s->gate, m->dim, m->hidden);
+    s->matvec(s->change, m->down + wide, s->gate, m->dim, m->hidden);
 }
 
 float *forward(struct session *s, int token, int position) {
@@ -152,6 +151,6 @@ float *forward(struct session *s, int token, int position) {
         add(s->state, s->change, m->dim);
     }
     normalize(s->normed, s->state, m->final_norm, m->dim);
-    matvec_plain(s->logits, m->output, s->normed, m->vocab, m->dim);
+    s->matvec(s->logits, m->output, s->normed, m->vocab, m->dim);
     return s->logits;
 }

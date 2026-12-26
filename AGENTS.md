@@ -6,7 +6,7 @@ Agent instructions (`CLAUDE.md` is a symlink to this file). Budget: 80 lines, ch
 
 ## What is here
 
-`build/llm` loads a model and writes text, with plain loops only. `tests/` checks its parts and the program itself. `tools/` holds the measuring commands (`bench` for speed and memory, `loss` for quality) and `reference.py`, which computes the expected logits with PyTorch.
+`build/llm` loads a model and writes text, multiplying with plain loops or with Accelerate (`-k`). `tests/` checks its parts and the program itself. `tools/` holds the measuring commands (`bench` for speed and memory, `loss` for quality) and `reference.py`, which computes the expected logits with PyTorch.
 
 ## Commands
 
@@ -19,7 +19,7 @@ sh scripts/get-models.sh       # models, tokenizers and stories into models/, ab
 uv run tools/reference.py models/stories15M.pt models/stories15M.logits   # what the engine must match
 make test-15m                  # the forward pass on stories15M; needs the two commands above once
 python3 tools/bench.py models/stories15M.bin   # speed and memory, saved in results/; --hot takes over 10 minutes per model
-make build/loss && ./build/loss models/stories15M.bin models/tokenizer.bin models/TinyStories-valid.txt 100   # quality loss
+make build/loss && ./build/loss models/stories15M.bin models/tokenizer.bin models/TinyStories-valid.txt 100 accelerate   # quality loss
 sh scripts/pr-size.sh          # changed lines against origin/main, limit 400
 sh scripts/deep-clean-due.sh   # merged PRs since the last deep clean
 ```
@@ -39,7 +39,7 @@ sh scripts/deep-clean-due.sh   # merged PRs since the last deep clean
 - Sentencepiece rewrites some text before encoding; the `.bin` tokenizers do not say so, and we do not copy it. tok512 collapses extra spaces and simplifies some characters; both treat `▁` as a space. Avoid such text when comparing.
 - Rotary positions act on neighbouring pairs here. Hugging Face Llama weights are reordered for a different pairing, so its code does not match this file.
 - Accelerate needs `-DACCELERATE_NEW_LAPACK`; without it `cblas_sgemv` is deprecated and `-Werror` fails.
-- Accelerate starts its own threads. `BLASSetThreading` (macOS 15+) turns that off, and only for the thread that calls it.
+- Accelerate may start its own threads; `BLASSetThreading` (macOS 15+) forbids it, only for the thread that calls it. On this Mac `cblas_sgemv` kept to one core even when allowed more, up to 32,000 x 4,096.
 - `-Ofast` and `-ffast-math` made llama2.c 5 times faster here, but they change results. Never use them in the reference build.
 - `ru_maxrss` is in bytes on macOS and in kilobytes on Linux.
 - Measure on a quiet Mac: other builds or agents running at the same time spoil the numbers. Commit first, or the result is marked `-dirty`.
