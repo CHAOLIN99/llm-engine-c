@@ -26,7 +26,7 @@ case $story in "qqqq"?*) ;; *) fail "the story does not start with the prompt" ;
 tell -t 0 -i "They all lived happily ever after."
 [ ${#story} -lt 600 ] || fail "the story did not stop at its end"
 
-tell -t 0 -i "The end." # does not end, so it fills all 512 positions
+tell -t 0 -i "A cat"    # goes on until all 512 positions are full
 tell -p 1 -n 3         # every token is a candidate
 tell -n 5 -i "Tim had a dog"
 [ "$story" = "Tim had a dog" ] || fail "a prompt of exactly -n tokens"
