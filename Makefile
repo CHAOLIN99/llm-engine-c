@@ -5,12 +5,13 @@ SANITIZE = -fsanitize=address,undefined -fno-sanitize-recover=all
 
 verify: test unused duplicates complexity
 
-test: build/test_kernels
+test: build/test_kernels build/test_model
 	./build/test_kernels
+	./build/test_model
 
-build/test_kernels: tests/test_kernels.c src/kernels.c src/kernels.h Makefile
+build/test_%: tests/test_%.c $(wildcard src/*) Makefile
 	mkdir -p build
-	$(CC) $(CFLAGS) $(SANITIZE) -Isrc tests/test_kernels.c src/kernels.c -o $@
+	$(CC) $(CFLAGS) $(SANITIZE) -Isrc $< $(wildcard src/*.c) -o $@
 
 unused:
 	cppcheck --quiet --std=c17 --enable=warning,performance,portability,unusedFunction --error-exitcode=1 -Isrc src tests

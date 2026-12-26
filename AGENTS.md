@@ -6,7 +6,7 @@ Agent instructions (`CLAUDE.md` is a symlink to this file). Budget: 80 lines, ch
 
 ## What is here
 
-`src/` has the plain matrix-vector kernel, tested from `tests/`. There is no program to run yet.
+`src/` has the model file loader and the plain matrix-vector kernel, tested from `tests/`. There is no program to run yet.
 
 ## Commands
 
