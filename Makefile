@@ -16,8 +16,9 @@ build/bench build/loss: build/%: tools/%.c $(wildcard src/*) Makefile
 
 verify: test unused duplicates complexity
 
-test: $(TESTS) build/llm-sanitized build/loss-sanitized
+test: $(TESTS) build/test_team-threads build/llm-sanitized build/loss-sanitized
 	for t in $(TESTS); do ./$$t || exit 1; done
+	./build/test_team-threads
 	sh tests/test_llm.sh ./build/llm-sanitized
 	sh tests/test_loss.sh ./build/loss-sanitized
 	python3 tools/bench.py --runs 2 --pause 0 --out build/bench.json tests/fixtures/stories260K.bin
@@ -29,6 +30,11 @@ test-15m: build/test_forward
 build/test_%: tests/test_%.c tests/expect.h $(wildcard src/*) Makefile
 	mkdir -p build
 	$(CC) $(CFLAGS) $(SANITIZE) -Isrc $< $(PARTS) $(LDLIBS) -o $@
+
+# Looks for two threads touching the same memory, which the other sanitizers cannot see.
+build/test_team-threads: tests/test_team.c tests/expect.h $(wildcard src/*) Makefile
+	mkdir -p build
+	$(CC) $(CFLAGS) -fsanitize=thread -Isrc $< $(PARTS) $(LDLIBS) -o $@
 
 build/loss-sanitized: tools/loss.c $(wildcard src/*) Makefile
 	mkdir -p build

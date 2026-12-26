@@ -1,6 +1,6 @@
 """Measures speed and memory as PLAN.md section 5 describes, and saves one JSON file.
 
-Usage: python3 tools/bench.py [--hot] [--kernel accelerate] [--runs 5] [--pause 10] [--out FILE] model.bin...
+Usage: python3 tools/bench.py [--hot] [--kernel accelerate] [--threads 3] [--runs 5] [--pause 10] [--out FILE] model.bin...
 
 Cold: the models take turns in a new random order each round, with a pause before every run.
 Hot: each model first runs for 10 minutes, then is measured with no pauses.
@@ -35,24 +35,24 @@ def machine():
     }
 
 
-def measure(model, kernel, heat=0):
-    return json.loads(output("build/bench", model, str(heat), kernel))
+def measure(model, how, heat=0):
+    return json.loads(output("build/bench", model, str(heat), *how))
 
 
-def cold(models, kernel, runs, pause):
+def cold(models, how, runs, pause):
     results = {model: [] for model in models}
     for _ in range(runs):
         for model in random.sample(models, len(models)):
             time.sleep(pause)
-            results[model].append(measure(model, kernel))
+            results[model].append(measure(model, how))
     return results
 
 
-def hot(models, kernel, runs):
+def hot(models, how, runs):
     results = {}
     for model in models:
-        measure(model, kernel, HEAT_SECONDS)
-        results[model] = [measure(model, kernel) for _ in range(runs)]
+        measure(model, how, HEAT_SECONDS)
+        results[model] = [measure(model, how) for _ in range(runs)]
     return results
 
 
@@ -70,6 +70,7 @@ def main():
     parser.add_argument("models", nargs="+")
     parser.add_argument("--hot", action="store_true")
     parser.add_argument("--kernel", default="accelerate")
+    parser.add_argument("--threads", type=int, default=3)
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--pause", type=float, default=10)
     parser.add_argument("--out")
@@ -87,16 +88,17 @@ def main():
         "build": build.splitlines()[-1],
         "state": state,
         "kernel": args.kernel,
-        "threads": 1,
+        "threads": args.threads,
         "pause_seconds": 0 if args.hot else args.pause,
         "machine": machine(),
     }
+    how = (args.kernel, str(args.threads))
     if args.hot:
-        report["results"] = hot(args.models, args.kernel, args.runs)
+        report["results"] = hot(args.models, how, args.runs)
     else:
-        report["results"] = cold(args.models, args.kernel, args.runs, args.pause)
+        report["results"] = cold(args.models, how, args.runs, args.pause)
 
-    path = Path(args.out or f"results/{time.strftime('%Y-%m-%d-%H%M')}-{commit}-{args.kernel}-{state}.json")
+    path = Path(args.out or f"results/{time.strftime('%Y-%m-%d-%H%M')}-{commit}-{args.kernel}-{args.threads}-{state}.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, indent=2) + "\n")
     show(report["results"])

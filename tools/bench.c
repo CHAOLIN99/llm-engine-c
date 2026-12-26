@@ -37,9 +37,9 @@ static double generate(struct session *s) {
 }
 
 int main(int argc, char **argv) {
-    matvec *kernel = argc == 4 ? matvec_named(argv[3]) : NULL;
-    if (!kernel) {
-        fputs("usage: bench model.bin seconds-to-heat-up-first plain|accelerate\n", stderr);
+    struct team *team = argc == 5 ? team_open(argv[3], team_threads(argv[4])) : NULL;
+    if (!team) {
+        fputs("usage: bench model.bin seconds-to-heat-up-first plain|accelerate threads\n", stderr);
         return 2;
     }
     struct model m;
@@ -48,7 +48,7 @@ int main(int argc, char **argv) {
     if (!error && m.context < GENERATED_TOKENS) {
         error = "the model's context is too short to measure";
     }
-    if (!error && !session_open(&s, &m, kernel)) {
+    if (!error && !session_open(&s, &m, team)) {
         error = "not enough memory";
     }
     if (error) {
@@ -70,6 +70,7 @@ int main(int argc, char **argv) {
            "\"peak_memory_bytes\": %ld, \"weights_bytes\": %zu}\n",
            prompt, generation, usage.ru_maxrss, m.file.size);
     session_close(&s);
+    team_close(team);
     model_close(&m);
     return 0;
 }

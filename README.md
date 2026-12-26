@@ -2,7 +2,7 @@
 
 **A language model engine written from scratch in C, made faster one measured step at a time.** It will load a small open model, generate text, and report what each speed-up gained and what it cost, on a MacBook Air M4 with no fan.
 
-> **Status: step 2 of 5.** The plain version is measured. The Accelerate version works and matches PyTorch; its official numbers come together with those for threads. The design and build order are in [PLAN.md](PLAN.md).
+> **Status: step 3 of 5.** The plain version is measured. Accelerate and threads work and match PyTorch; their official numbers come next. The design and build order are in [PLAN.md](PLAN.md).
 
 ## Try it
 
@@ -42,10 +42,10 @@ Tokens per second when generating, on one thread. Median of 5 runs, with the low
 - Measured on 2026-12-26 at commit `4c6fb93` on a MacBook Air M4 (Mac16,12, 16 GB, macOS 27.3.1, Apple clang 21.0.0), on battery. Every speed run is in [results/](results/).
 
 ```bash
-python3 tools/bench.py --kernel plain models/stories15M.bin models/stories110M.bin         # cold, about 5 minutes
-python3 tools/bench.py --kernel plain --hot models/stories15M.bin models/stories110M.bin   # about 25 minutes
+python3 tools/bench.py --kernel plain --threads 1 models/stories15M.bin models/stories110M.bin         # cold, about 5 minutes
+python3 tools/bench.py --kernel plain --threads 1 --hot models/stories15M.bin models/stories110M.bin   # about 25 minutes
 make build/loss
-./build/loss models/stories15M.bin models/tokenizer.bin models/TinyStories-valid.txt 100 plain    # the same for stories110M
+./build/loss models/stories15M.bin models/tokenizer.bin models/TinyStories-valid.txt 100 plain 1    # the same for stories110M
 ```
 
 ## Why another one
