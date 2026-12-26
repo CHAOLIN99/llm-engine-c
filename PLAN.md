@@ -75,12 +75,12 @@ One checkbox is one PR of at most 400 changed lines. A deep clean follows every 
 **M3: faster**
 - [x] Accelerate kernel, single-threaded. Its own threading is not a separate row: for this operation it never used a second core on this Mac.
 - [x] Our own threads.
-- [ ] Record Accelerate at 1, 2, 3, 4, 6, 8 and 10 threads, measured on `main`.
+- [x] Record Accelerate at 1, 2, 3, 4, 6, 8 and 10 threads, measured on `main`.
 - [ ] 8-bit weights: file format, converter, kernel.
 - [ ] 4-bit weights: the same.
 
 **M4: publish**
-- [ ] Final table and chart in the README, all from one session on one commit, with llama2.c and llama.cpp rerun in that same session.
+- [ ] Final table and chart in the README, all from one session on one commit, with llama2.c and llama.cpp rerun in that same session. Hot runs with a full battery: charging may have slowed the first ones.
 - [ ] Write-up: what each step gained, what it cost, and what did not work. Release v0.1.0.
 
 **M5: later, separate decision:** a draft model for faster generation (project 10 in the list), GPU, SME2 instructions, other model families.
