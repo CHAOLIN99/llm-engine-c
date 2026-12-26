@@ -2,7 +2,7 @@
 
 **A language model engine written from scratch in C, made faster one measured step at a time.** It will load a small open model, generate text, and report what each speed-up gained and what it cost, on a MacBook Air M4 with no fan.
 
-> **Status: early.** It can load a model file but not generate text yet. The design and build order are in [PLAN.md](PLAN.md).
+> **Status: early.** It computes the same next-token scores as PyTorch, but there is no program to run yet. The design and build order are in [PLAN.md](PLAN.md).
 
 ## The steps
 
