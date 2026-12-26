@@ -30,6 +30,7 @@ int main(int argc, char **argv) {
         const float *logits = forward(&s, tokens[p], p);
         int best = 0;
         for (int i = 0; i < m.vocab; i++) {
+            EXPECT(isfinite(logits[i])); // fmaxf and > both skip NaN
             worst = fmaxf(worst, fabsf(logits[i] - want[(long)p * m.vocab + i]));
             best = logits[i] > logits[best] ? i : best;
         }
