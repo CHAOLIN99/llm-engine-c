@@ -26,8 +26,9 @@ struct session {
 bool session_open(struct session *s, const struct model *m);
 void session_close(struct session *s);
 
-// Reads one token and returns the logits for the next one, valid until the next call.
+// Reads one token and returns the logits for the next one. The caller may overwrite them;
+// the next call does.
 // Needs 0 <= token < vocab, and position 0, 1, 2, ... below context.
-const float *forward(struct session *s, int token, int position);
+float *forward(struct session *s, int token, int position);
 
 #endif

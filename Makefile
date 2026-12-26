@@ -1,13 +1,19 @@
 CFLAGS = -std=c17 -O2 -g -Wall -Wextra -Wconversion -Wcast-qual -Wmissing-prototypes -Werror
 SANITIZE = -fsanitize=address,undefined -fno-sanitize-recover=all
+PARTS = $(filter-out src/main.c,$(wildcard src/*.c))
 TESTS = $(patsubst tests/%.c,build/%,$(wildcard tests/test_*.c))
+
+build/llm: $(wildcard src/*) Makefile
+	mkdir -p build
+	$(CC) $(CFLAGS) $(wildcard src/*.c) -o $@
 
 .PHONY: verify test test-15m unused duplicates complexity clean
 
 verify: test unused duplicates complexity
 
-test: $(TESTS)
+test: $(TESTS) build/llm-sanitized
 	for t in $(TESTS); do ./$$t || exit 1; done
+	sh tests/test_llm.sh ./build/llm-sanitized
 
 # Needs scripts/get-models.sh and the logits from tools/reference.py, so CI does not run it.
 test-15m: build/test_forward
@@ -15,7 +21,11 @@ test-15m: build/test_forward
 
 build/test_%: tests/test_%.c tests/expect.h $(wildcard src/*) Makefile
 	mkdir -p build
-	$(CC) $(CFLAGS) $(SANITIZE) -Isrc $< $(wildcard src/*.c) -o $@
+	$(CC) $(CFLAGS) $(SANITIZE) -Isrc $< $(PARTS) -o $@
+
+build/llm-sanitized: $(wildcard src/*) Makefile
+	mkdir -p build
+	$(CC) $(CFLAGS) $(SANITIZE) $(wildcard src/*.c) -o $@
 
 unused:
 	cppcheck --quiet --std=c17 --enable=warning,performance,portability,unusedFunction --error-exitcode=1 -Isrc src tests

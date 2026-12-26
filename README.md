@@ -2,7 +2,19 @@
 
 **A language model engine written from scratch in C, made faster one measured step at a time.** It will load a small open model, generate text, and report what each speed-up gained and what it cost, on a MacBook Air M4 with no fan.
 
-> **Status: early.** It computes the same next-token scores as PyTorch, but there is no program to run yet. The design and build order are in [PLAN.md](PLAN.md).
+> **Status: step 1 of 5.** The plain version works and matches PyTorch. Measuring it comes next, then making it faster. The design and build order are in [PLAN.md](PLAN.md).
+
+## Try it
+
+On a Mac with Apple silicon and Xcode's command line tools:
+
+```bash
+make
+sh scripts/get-models.sh   # about 560 MB
+./build/llm -i "Once upon a time, a small robot" models/stories15M.bin models/tokenizer.bin
+```
+
+The models are tiny and only know simple children's stories. Run `./build/llm` without arguments to see the options.
 
 ## The steps
 

@@ -1,6 +1,6 @@
 # Plan: llm-engine-c
 
-Written 2026-12-25. Status: M1 in progress; the forward pass works, generation is next. A changed decision updates this file in the same PR.
+Written 2026-12-25. Status: M1 done; the engine writes stories. M2 is next. A changed decision updates this file in the same PR.
 
 Source: project 1 in the owner's list "Top 20 machine learning projects a MacBook Air M4 can train".
 
@@ -65,7 +65,7 @@ One checkbox is one PR of at most 400 changed lines. A deep clean follows every 
 - [x] Tokenizer: encode and decode, tested on accents, emoji and an empty prompt.
 - [x] PyTorch reference script, with its logits for stories260K committed as a test fixture.
 - [x] Forward pass with plain loops, matching the reference on stories260K in CI and on stories15M locally.
-- [ ] Generation: greedy, temperature and top-p sampling with a fixed seed. Greedy text matches the sample in the stories260K readme.
+- [x] Generation: greedy, temperature and top-p sampling with a fixed seed. Greedy text matches the sample in the stories260K readme.
 
 **M2: measure**
 - [ ] `bench` command following section 5, writing one JSON file per run with chip, macOS and compiler versions.

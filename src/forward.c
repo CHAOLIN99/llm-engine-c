@@ -61,21 +61,6 @@ static void normalize(float *out, const float *x, const float *weight, int n) {
     }
 }
 
-static void softmax(float *x, int n) {
-    float largest = x[0];
-    for (int i = 1; i < n; i++) {
-        largest = fmaxf(largest, x[i]);
-    }
-    float sum = 0.0f;
-    for (int i = 0; i < n; i++) {
-        x[i] = expf(x[i] - largest); // subtracting keeps expf from overflowing
-        sum += x[i];
-    }
-    for (int i = 0; i < n; i++) {
-        x[i] /= sum;
-    }
-}
-
 static void add(float *x, const float *change, int n) {
     for (int i = 0; i < n; i++) {
         x[i] += change[i];
@@ -154,7 +139,7 @@ static void feed_forward(struct session *s, int layer) {
     matvec_plain(s->change, m->down + wide, s->gate, m->dim, m->hidden);
 }
 
-const float *forward(struct session *s, int token, int position) {
+float *forward(struct session *s, int token, int position) {
     const struct model *m = s->model;
     memcpy(s->state, m->embedding + (long)token * m->dim, (size_t)m->dim * sizeof *s->state);
     for (int layer = 0; layer < m->layers; layer++) {
