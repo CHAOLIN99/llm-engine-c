@@ -100,7 +100,7 @@ def main():
 
     path = Path(args.out or f"results/{time.strftime('%Y-%m-%d-%H%M')}-{commit}-{args.kernel}-{args.threads}-{state}.json")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(report, indent=2) + "\n")
+    path.write_text(json.dumps(report) + "\n")
     show(report["results"])
     print(f"saved {path}")
 
