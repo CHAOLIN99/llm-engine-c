@@ -17,7 +17,8 @@ make                           # builds build/llm; run it without arguments for 
 make test                      # only the tests, with sanitizers
 make test-15m                  # the forward pass on stories15M; needs the next two commands once
 python3 tools/bench.py models/stories15M.bin   # speed and memory, saved in results/; --hot takes over 10 minutes per model
-sh scripts/get-models.sh       # models and tokenizers into models/, about 560 MB
+make build/loss && ./build/loss models/stories15M.bin models/tokenizer.bin models/TinyStories-valid.txt 100   # quality loss
+sh scripts/get-models.sh       # models, tokenizers and stories into models/, about 580 MB
 uv run tools/reference.py models/stories15M.pt models/stories15M.logits   # what the engine must match
 sh scripts/pr-size.sh          # changed lines against origin/main, limit 400
 sh scripts/deep-clean-due.sh   # merged PRs since the last deep clean

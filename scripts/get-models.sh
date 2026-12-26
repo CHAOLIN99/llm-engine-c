@@ -1,9 +1,10 @@
 #!/bin/sh
-# Downloads the models and tokenizers into models/ (about 560 MB) and checks their SHA-256.
-# Both sources are pinned to a commit. A file that is already there is only checked.
+# Downloads the models, tokenizers and validation stories into models/ (about 580 MB) and checks
+# their SHA-256. Every source is pinned to a commit. A file that is already there is only checked.
 set -e
 MODELS=https://huggingface.co/karpathy/tinyllamas/resolve/0bd21da7698eaf29a0d7de3992de8a46ef624add
 LLAMA2C=https://raw.githubusercontent.com/karpathy/llama2.c/350e04fe35433e6d2941dce5a1f53308f87058eb
+STORIES=https://huggingface.co/datasets/roneneldan/TinyStories/resolve/f54c09fd23315a6f9c86f9dc80f725de7d8f9c64
 cd "$(dirname "$0")/.."
 mkdir -p models
 
@@ -26,3 +27,4 @@ get stories15M.bin cd590644d963867a2b6e5a1107f51fad663c41d79c149fbecbbb1f95fa81f
 get stories15M.pt 3da00c0fef684f3f83b457736837c46ab55e92a26662b61d6104de2d271c708d $MODELS/stories15M.pt
 get stories110M.bin 515267168726a1ed1317a64a408492e6af3b67c1f71c5bd98c01d9d721803a24 $MODELS/stories110M.bin
 get tokenizer.bin 50a52ef822ee9e83de5ce9d0be0a025a773d019437f58b5ff9dcafb063ece361 $LLAMA2C/tokenizer.bin
+get TinyStories-valid.txt 94e431816c4cce81ff71e4408ff8d3bda9a42e8d2663986697c3954288cb38b4 $STORIES/TinyStories-valid.txt

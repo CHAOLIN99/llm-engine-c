@@ -7,7 +7,7 @@ build/llm: $(wildcard src/*) Makefile
 	mkdir -p build
 	$(CC) $(CFLAGS) $(wildcard src/*.c) -o $@
 
-build/bench: tools/bench.c $(wildcard src/*) Makefile
+build/bench build/loss: build/%: tools/%.c $(wildcard src/*) Makefile
 	mkdir -p build
 	$(CC) $(CFLAGS) -Isrc $< $(PARTS) -o $@
 
@@ -15,9 +15,10 @@ build/bench: tools/bench.c $(wildcard src/*) Makefile
 
 verify: test unused duplicates complexity
 
-test: $(TESTS) build/llm-sanitized
+test: $(TESTS) build/llm-sanitized build/loss-sanitized
 	for t in $(TESTS); do ./$$t || exit 1; done
 	sh tests/test_llm.sh ./build/llm-sanitized
+	sh tests/test_loss.sh ./build/loss-sanitized
 	python3 tools/bench.py --runs 2 --pause 0 --out build/bench.json tests/fixtures/stories260K.bin
 
 # Needs scripts/get-models.sh and the logits from tools/reference.py, so CI does not run it.
@@ -25,6 +26,10 @@ test-15m: build/test_forward
 	./build/test_forward models/stories15M.bin models/stories15M.logits
 
 build/test_%: tests/test_%.c tests/expect.h $(wildcard src/*) Makefile
+	mkdir -p build
+	$(CC) $(CFLAGS) $(SANITIZE) -Isrc $< $(PARTS) -o $@
+
+build/loss-sanitized: tools/loss.c $(wildcard src/*) Makefile
 	mkdir -p build
 	$(CC) $(CFLAGS) $(SANITIZE) -Isrc $< $(PARTS) -o $@
 

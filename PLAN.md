@@ -50,7 +50,7 @@ A model trained in a later project can replace these if it is exported to the sa
 - **Correct:** for fixed prompts, the largest difference between our logits and PyTorch's stays within 1e-4, and the first 200 greedy tokens are identical. The plain loops are at most 3.8e-5 away on stories15M. 1e-4 catches a rotary base of 10001 instead of 10000, which is 3.4e-4 away and would pass at 1e-3. The 8-bit and 4-bit weights are judged by quality loss instead.
 - **Fast:** tokens per second for prompt reading and for generation, reported separately. At least 5 runs per setting, median and range, order shuffled, with cooling time between runs. A 10-minute run gives the hot number.
 - **Small:** size of the weights file, and peak resident memory.
-- **Quality loss:** average loss per token on a fixed part of the TinyStories validation file, compared with the 32-bit weights. Every format reads the same tokens. The models may have seen this text in training, so the number compares formats and says nothing about how good the model is.
+- **Quality loss:** average loss per token on the first 100 stories of the TinyStories validation file, compared with the 32-bit weights. Every format reads the same tokens. The models may have seen this text in training, so the number compares formats and says nothing about how good the model is.
 
 ## 6. Milestones
 
@@ -69,7 +69,8 @@ One checkbox is one PR of at most 400 changed lines. A deep clean follows every 
 
 **M2: measure**
 - [x] `bench` command following section 5, writing one JSON file per run with chip, macOS and compiler versions.
-- [ ] Quality loss command. Record the plain-loop numbers as step 1.
+- [x] Quality loss command.
+- [ ] Record the plain-loop numbers as step 1, measured on `main`: a squash merge would drop the commit they name.
 
 **M3: faster**
 - [ ] Accelerate kernels, single-threaded and with its own threading.
