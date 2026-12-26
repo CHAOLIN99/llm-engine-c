@@ -16,6 +16,7 @@ sh scripts/check.sh            # THE check. Run before saying "done"; CI runs th
 make                           # builds build/llm; run it without arguments for its options
 make test                      # only the tests, with sanitizers
 make test-15m                  # the forward pass on stories15M; needs the next two commands once
+python3 tools/bench.py models/stories15M.bin   # speed and memory, saved in results/; --hot takes over 10 minutes per model
 sh scripts/get-models.sh       # models and tokenizers into models/, about 560 MB
 uv run tools/reference.py models/stories15M.pt models/stories15M.logits   # what the engine must match
 sh scripts/pr-size.sh          # changed lines against origin/main, limit 400
@@ -40,6 +41,7 @@ sh scripts/deep-clean-due.sh   # merged PRs since the last deep clean
 - Accelerate starts its own threads. `BLASSetThreading` (macOS 15+) turns that off, and only for the thread that calls it.
 - `-Ofast` and `-ffast-math` made llama2.c 5 times faster here, but they change results. Never use them in the reference build.
 - `ru_maxrss` is in bytes on macOS and in kilobytes on Linux.
+- Measure on a quiet Mac: other builds or agents running at the same time spoil the numbers. Commit first, or the result is marked `-dirty`.
 - This Mac has 4 fast and 6 efficient cores, so 10 equal shares wait for the slowest core.
 - With no fan, the GPU lost about 40% of its speed within 4 minutes. The CPU has not been measured; assume it slows too.
 

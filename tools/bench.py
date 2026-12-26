@@ -1,0 +1,102 @@
+"""Measures speed and memory as PLAN.md section 5 describes, and saves one JSON file.
+
+Usage: python3 tools/bench.py [--hot] [--runs 5] [--pause 10] [--out FILE] model.bin...
+
+Cold: the models take turns in a new random order each round, with a pause before every run.
+Hot: each model first runs for 10 minutes, then is measured with no pauses.
+"""
+
+import argparse
+import json
+import os
+import random
+import statistics
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HEAT_SECONDS = 600
+
+
+def output(*command):
+    return subprocess.run(command, check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
+
+
+def machine():
+    return {
+        "chip": output("sysctl", "-n", "machdep.cpu.brand_string"),
+        "model": output("sysctl", "-n", "hw.model"),
+        "macos": output("sw_vers", "-productVersion"),
+        "compiler": output("cc", "--version").splitlines()[0],
+        "power": output("pmset", "-g", "batt").splitlines()[0],
+        "low_power_mode": "lowpowermode 1" in " ".join(output("pmset", "-g").split()),
+        "load_average": output("sysctl", "-n", "vm.loadavg"),
+    }
+
+
+def measure(model, heat=0):
+    return json.loads(output("build/bench", model, str(heat)))
+
+
+def cold(models, runs, pause):
+    results = {model: [] for model in models}
+    for _ in range(runs):
+        for model in random.sample(models, len(models)):
+            time.sleep(pause)
+            results[model].append(measure(model))
+    return results
+
+
+def hot(models, runs):
+    results = {}
+    for model in models:
+        measure(model, HEAT_SECONDS)
+        results[model] = [measure(model) for _ in range(runs)]
+    return results
+
+
+def show(results):
+    print(f"{'model':<20}{'measure':<30}{'median':>14}{'lowest':>14}{'highest':>14}")
+    for model, runs in results.items():
+        for name in runs[0]:
+            values = [run[name] for run in runs]
+            numbers = "".join(f"{f(values):>14,.0f}" for f in (statistics.median, min, max))
+            print(f"{Path(model).stem:<20}{name:<30}{numbers}")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("models", nargs="+")
+    parser.add_argument("--hot", action="store_true")
+    parser.add_argument("--runs", type=int, default=5)
+    parser.add_argument("--pause", type=float, default=10)
+    parser.add_argument("--out")
+    args = parser.parse_args()
+
+    subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])  # no sleep while this runs
+    # -B: never measure a binary from other code or flags. An outer `make -s` would hide the build line.
+    build = output("env", "-u", "MAKEFLAGS", "make", "-B", "build/bench")
+    commit = output("git", "describe", "--always", "--dirty")
+    state = "hot" if args.hot else "cold"
+    report = {
+        "date": time.strftime("%Y-%m-%d %H:%M"),
+        "command": sys.argv,
+        "commit": commit,
+        "build": build.splitlines()[-1],
+        "state": state,
+        "threads": 1,
+        "pause_seconds": 0 if args.hot else args.pause,
+        "machine": machine(),
+    }
+    report["results"] = hot(args.models, args.runs) if args.hot else cold(args.models, args.runs, args.pause)
+
+    path = Path(args.out or f"results/{time.strftime('%Y-%m-%d-%H%M')}-{commit}-{state}.json")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(report, indent=2) + "\n")
+    show(report["results"])
+    print(f"saved {path}")
+
+
+if __name__ == "__main__":
+    main()
