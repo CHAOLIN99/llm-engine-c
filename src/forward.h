@@ -1,0 +1,33 @@
+#ifndef FORWARD_H
+#define FORWARD_H
+
+#include <stdbool.h>
+
+#include "model.h"
+
+// The working memory for one text. Tokens are read one at a time, in order.
+struct session {
+    const struct model *model;
+    float *memory;   // one block that holds everything below
+    float *keys;     // [layers][context][kv_heads * head size], kept for later positions
+    float *values;   // the same shape
+    float *state;    // [dim]
+    float *normed;   // [dim]
+    float *query;    // [dim]
+    float *mixed;    // [dim]
+    float *change;   // [dim]
+    float *gate;     // [hidden]
+    float *up;       // [hidden]
+    float *scores;   // [context]
+    float *logits;   // [vocab]
+};
+
+// Returns false when there is not enough memory. Close the session only after success.
+bool session_open(struct session *s, const struct model *m);
+void session_close(struct session *s);
+
+// Reads one token and returns the logits for the next one, valid until the next call.
+// Needs 0 <= token < vocab, and position 0, 1, 2, ... below context.
+const float *forward(struct session *s, int token, int position);
+
+#endif

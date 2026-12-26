@@ -47,7 +47,7 @@ A model trained in a later project can replace these if it is exported to the sa
 
 ## 5. How each claim is proved
 
-- **Correct:** for fixed prompts, the largest difference between our logits and PyTorch's stays under a set tolerance, and the first 200 greedy tokens are identical. Starting guess: 1e-3. M1 measures the real difference and sets it.
+- **Correct:** for fixed prompts, the largest difference between our logits and PyTorch's stays within 1e-4, and the first 200 greedy tokens are identical. The plain loops are at most 3.8e-5 away on stories15M. 1e-4 catches a rotary base of 10001 instead of 10000, which is 3.4e-4 away and would pass at 1e-3. The 8-bit and 4-bit weights are judged by quality loss instead.
 - **Fast:** tokens per second for prompt reading and for generation, reported separately. At least 5 runs per setting, median and range, order shuffled, with cooling time between runs. A 10-minute run gives the hot number.
 - **Small:** size of the weights file, and peak resident memory.
 - **Quality loss:** average loss per token on a fixed part of the TinyStories validation file, compared with the 32-bit weights. Every format reads the same tokens. The models may have seen this text in training, so the number compares formats and says nothing about how good the model is.
@@ -64,7 +64,7 @@ One checkbox is one PR of at most 400 changed lines. A deep clean follows every 
 - [x] Load the model file: header checks, memory-mapped weights, a clear error for a cut-off or wrong file.
 - [x] Tokenizer: encode and decode, tested on accents, emoji and an empty prompt.
 - [x] PyTorch reference script, with its logits for stories260K committed as a test fixture.
-- [ ] Forward pass with plain loops, matching the reference on stories260K in CI and on stories15M locally.
+- [x] Forward pass with plain loops, matching the reference on stories260K in CI and on stories15M locally.
 - [ ] Generation: greedy, temperature and top-p sampling with a fixed seed. Greedy text matches the sample in the stories260K readme.
 
 **M2: measure**

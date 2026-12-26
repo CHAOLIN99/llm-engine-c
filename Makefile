@@ -2,12 +2,16 @@ CFLAGS = -std=c17 -O2 -g -Wall -Wextra -Wconversion -Wcast-qual -Wmissing-protot
 SANITIZE = -fsanitize=address,undefined -fno-sanitize-recover=all
 TESTS = $(patsubst tests/%.c,build/%,$(wildcard tests/test_*.c))
 
-.PHONY: verify test unused duplicates complexity clean
+.PHONY: verify test test-15m unused duplicates complexity clean
 
 verify: test unused duplicates complexity
 
 test: $(TESTS)
 	for t in $(TESTS); do ./$$t || exit 1; done
+
+# Needs scripts/get-models.sh and the logits from tools/reference.py, so CI does not run it.
+test-15m: build/test_forward
+	./build/test_forward models/stories15M.bin models/stories15M.logits
 
 build/test_%: tests/test_%.c tests/expect.h $(wildcard src/*) Makefile
 	mkdir -p build
