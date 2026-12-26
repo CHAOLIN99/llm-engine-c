@@ -30,11 +30,13 @@ static int by_probability(const void *a, const void *b) {
 }
 
 int sample(struct sampler *s, float *logits, int vocab) {
+    const int best = likeliest(logits, vocab);
     if (s->temperature == 0.0f) {
-        return likeliest(logits, vocab);
+        return best;
     }
+    const float largest = logits[best];
     for (int i = 0; i < vocab; i++) {
-        logits[i] /= s->temperature;
+        logits[i] = (logits[i] - largest) / s->temperature; // in this order, a tiny temperature cannot overflow
     }
     softmax(logits, vocab);
 
@@ -48,7 +50,7 @@ int sample(struct sampler *s, float *logits, int vocab) {
         }
     }
     if (count == 0) {
-        return likeliest(logits, vocab); // rounding with top_p near 0, or a broken model that gives NaN
+        return best; // rounding with top_p near 0, or a broken model that gives NaN
     }
     qsort(s->candidates, (size_t)count, sizeof *s->candidates, by_probability);
 

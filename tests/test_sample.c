@@ -34,6 +34,7 @@ static void expect_shares(struct sampler s, const float want[VOCAB]) {
 
 int main(void) {
     expect_shares((struct sampler){.temperature = 0, .top_p = 0.9f}, (const float[]){0, 0, 0, 1});
+    expect_shares((struct sampler){.temperature = 1e-38f, .top_p = 0.9f}, (const float[]){0, 0, 0, 1});
     expect_shares((struct sampler){.temperature = 1, .top_p = 1, .random = 1}, (const float[]){0.1f, 0.2f, 0.3f, 0.4f});
     // Halving the temperature squares the probabilities: 1, 4, 9 and 16 parts of 30.
     expect_shares((struct sampler){.temperature = 0.5f, .top_p = 1, .random = 2},

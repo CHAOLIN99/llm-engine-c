@@ -18,7 +18,7 @@ static const char *const USAGE =
 
 struct options {
     const char *model, *tokenizer, *prompt;
-    int count;
+    uint64_t count;
     struct sampler sampler;
 };
 
@@ -36,15 +36,24 @@ static double number(const char *text, double smallest, double largest) {
     return value;
 }
 
+// The largest value is the last one a double can tell from the next.
+static uint64_t whole_number(const char *text, double smallest) {
+    const double value = number(text, smallest, 0x1p53 - 1);
+    if (value != (double)(uint64_t)value) {
+        fail(text, "not a number in the allowed range");
+    }
+    return (uint64_t)value;
+}
+
 static struct options read_options(int argc, char **argv) {
-    struct options o = {.prompt = "", .count = 1 << 30, .sampler = {.temperature = 1, .top_p = 0.9f, .random = 1}};
+    struct options o = {.prompt = "", .count = UINT64_MAX, .sampler = {.temperature = 1, .top_p = 0.9f, .random = 1}};
     for (int c; (c = getopt(argc, argv, "i:n:t:p:s:")) != -1;) {
         switch (c) {
         case 'i': o.prompt = optarg; break;
-        case 'n': o.count = (int)number(optarg, 1, 1 << 30); break;
+        case 'n': o.count = whole_number(optarg, 1); break;
         case 't': o.sampler.temperature = (float)number(optarg, 0, 100); break;
         case 'p': o.sampler.top_p = (float)number(optarg, 0, 1); break;
-        case 's': o.sampler.random = (uint64_t)number(optarg, 0, 1L << 53); break;
+        case 's': o.sampler.random = whole_number(optarg, 0); break;
         default: fputs(USAGE, stderr); exit(2);
         }
     }
@@ -65,7 +74,8 @@ static void generate(struct session *s, const struct tokenizer *t, struct option
         fail("prompt", "not enough memory");
     }
     const int given = tokenizer_encode(t, o->prompt, prompt);
-    const int limit = o->count < s->model->context ? o->count : s->model->context;
+    const int context = s->model->context;
+    const int limit = o->count < (uint64_t)context ? (int)o->count : context;
     if (given > limit) {
         fail("prompt", "longer than the model or -n allows");
     }
