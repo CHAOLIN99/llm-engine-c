@@ -38,6 +38,10 @@ static void test_encode_decode(void) {
     CHECK("line\nbreak\ttab", 278, 271, 411, 13, 430, 276, 412, 433, 12, 413, 412, 430);
     // Three bytes in one piece, which no pair of its bytes would lead to.
     CHECK("it\u2019s", 312, 468, 419);
+    // Of two equally good joins, the first wins.
+    CHECK("zoooom", 410, 451, 347, 414, 287);
+    // Broken UTF-8 survives the round trip.
+    CHECK("\x80", 410, 131);
     // Text that looks like a special token is still text.
     CHECK("<s>", 410, 504, 419, 505);
     CHECK("<0x41>", 410, 504, 477, 444, 484, 475, 505);
@@ -46,12 +50,24 @@ static void test_encode_decode(void) {
     tokenizer_close(&t);
 }
 
+// One piece that ends exactly where the mapped memory does, so reading a second one would crash.
+static void write_full_page(const char *path) {
+    enum { PAGE = 16384 };
+    static char page[PAGE];
+    const int length = PAGE - 12;
+    memcpy(page + 8, &length, sizeof length);
+    FILE *file = fopen(path, "wb");
+    EXPECT(file && fwrite(page, 1, PAGE, file) == PAGE && fclose(file) == 0);
+}
+
 static void test_bad_files(void) {
     struct tokenizer t;
     EXPECT(strstr(tokenizer_open(&t, "build/no-such-file", 512), "cannot open"));
     EXPECT(strstr(tokenizer_open(&t, PATH, 259), "too small"));
     EXPECT(strstr(tokenizer_open(&t, PATH, 511), "not a tokenizer"));
     EXPECT(strstr(tokenizer_open(&t, PATH, 513), "not a tokenizer"));
+    write_full_page("build/test_tokenizer.bin");
+    EXPECT(strstr(tokenizer_open(&t, "build/test_tokenizer.bin", 512), "not a tokenizer"));
     EXPECT(strstr(tokenizer_open(&t, "tests/fixtures/stories260K.bin", 512), "not a tokenizer"));
 }
 

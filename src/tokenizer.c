@@ -108,10 +108,11 @@ int tokenizer_encode(const struct tokenizer *t, const char *input, int *tokens) 
     text[0] = ' ';
     memcpy(text + 1, input, (size_t)length - 1);
 
-    // Start with one part per UTF-8 character: bytes of the form 10xxxxxx continue one.
+    // Start with one part per UTF-8 character: bytes of the form 10xxxxxx continue one,
+    // unless broken text starts with such a byte. The added space is always its own part.
     int count = 0;
     for (int i = 0; i < length; i++) {
-        if ((text[i] & 0xC0) != 0x80) {
+        if (i == 1 || (text[i] & 0xC0) != 0x80) {
             starts[count++] = i;
         }
     }

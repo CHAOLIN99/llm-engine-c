@@ -28,6 +28,7 @@ void tokenizer_close(struct tokenizer *t);
 int tokenizer_encode(const struct tokenizer *t, const char *text, int *tokens);
 
 // Writes at most t->longest bytes and returns how many. `previous` is the token before this one.
+// Tokens must be below t->vocab.
 int tokenizer_decode(const struct tokenizer *t, int previous, int token, char *out);
 
 #endif
