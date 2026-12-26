@@ -22,7 +22,8 @@ BEGIN = 1
 
 
 def norm(x, weight):
-    return x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + 1e-5) * weight
+    mean_square = x.square().mean(-1, keepdim=True)
+    return x / (mean_square + 1e-5).sqrt() * weight
 
 
 def rotate(x):
