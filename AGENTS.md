@@ -6,7 +6,7 @@ Agent instructions (`CLAUDE.md` is a symlink to this file). Budget: 80 lines, ch
 
 ## What is here
 
-`src/` has the model file loader, the tokenizer and the plain matrix-vector kernel, tested from `tests/`. There is no program to run yet.
+`src/` has the model file loader, the tokenizer and the plain matrix-vector kernel, tested from `tests/`. `tools/reference.py` computes the expected logits with PyTorch. There is no program to run yet.
 
 ## Commands
 
@@ -14,7 +14,8 @@ Agent instructions (`CLAUDE.md` is a symlink to this file). Budget: 80 lines, ch
 brew install cppcheck uv       # once; npx (Node) is needed too
 sh scripts/check.sh            # THE check. Run before saying "done"; CI runs the same.
 make test                      # only the tests, with sanitizers
-sh scripts/get-models.sh       # models and tokenizers into models/, about 500 MB
+sh scripts/get-models.sh       # models and tokenizers into models/, about 560 MB
+uv run tools/reference.py models/stories15M.pt models/stories15M.logits   # what the engine must match
 sh scripts/pr-size.sh          # changed lines against origin/main, limit 400
 sh scripts/deep-clean-due.sh   # merged PRs since the last deep clean
 ```
