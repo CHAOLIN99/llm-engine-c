@@ -45,7 +45,7 @@ sh scripts/deep-clean-due.sh   # merged PRs since the last deep clean
 - Measure on a quiet Mac: other builds or agents running at the same time spoil the numbers. Commit first, or the result is marked `-dirty`.
 - This Mac has 4 fast and 6 efficient cores, so 10 equal shares wait for the slowest core. With Accelerate, memory is the limit: 2 threads read about 1.5 times what 1 does, and more add little.
 - stories260K is too small for `team.c` to share its work, so only `test_team` and `make test-15m` test the threads.
-- With no fan, the GPU lost about 40% of its speed within 4 minutes. One thread of plain loops lost only 3 to 4% after 10 minutes (`results/`). Accelerate lost 10 to 29% in one attempt and 20 to 46% in another. Measure hot only on mains power with a full battery.
+- With no fan, the GPU lost about 40% of its speed within 4 minutes. One thread of plain loops lost only 3 to 4% after 10 minutes (`results/`). Accelerate lost 9 to 29% in one attempt and 20 to 46% in another. Measure hot only on mains power with a full battery.
 
 ## Model routing: cheapest model that does the task well
 
