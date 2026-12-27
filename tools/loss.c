@@ -76,8 +76,7 @@ static int fail(const char *path, const char *error) {
 int main(int argc, char **argv) {
     char *rest = "";
     const long stories = argc == 7 ? strtol(argv[4], &rest, 10) : 0;
-    struct team *team = argc == 7 ? team_open(argv[5], team_threads(argv[6])) : NULL;
-    if (stories < 1 || *rest || !team) {
+    if (stories < 1 || *rest) {
         fputs("usage: loss model.bin tokenizer.bin text.txt stories plain|accelerate threads\n", stderr);
         return 2;
     }
@@ -88,6 +87,10 @@ int main(int argc, char **argv) {
     const char *error = model_open(&m, argv[1]);
     if (error) {
         return fail(argv[1], error);
+    }
+    struct team *team = team_open(argv[5], m.bits, team_threads(argv[6]));
+    if (!team) {
+        return fail(argv[5], "no such kernel for this model, or not 1 to 64 threads");
     }
     error = tokenizer_open(&t, argv[2], m.vocab);
     if (error) {

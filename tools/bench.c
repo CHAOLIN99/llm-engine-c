@@ -37,16 +37,20 @@ static double generate(struct session *s) {
 }
 
 int main(int argc, char **argv) {
-    struct team *team = argc == 5 ? team_open(argv[3], team_threads(argv[4])) : NULL;
-    if (!team) {
+    if (argc != 5) {
         fputs("usage: bench model.bin seconds-to-heat-up-first plain|accelerate threads\n", stderr);
         return 2;
     }
     struct model m;
     struct session s;
+    struct team *team = NULL;
     const char *error = model_open(&m, argv[1]);
     if (!error && m.context < GENERATED_TOKENS) {
         error = "the model's context is too short to measure";
+    }
+    if (!error) {
+        team = team_open(argv[3], m.bits, team_threads(argv[4]));
+        error = team ? NULL : "no such kernel for this model, or not 1 to 64 threads";
     }
     if (!error && !session_open(&s, &m, team)) {
         error = "not enough memory";

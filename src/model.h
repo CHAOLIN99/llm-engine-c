@@ -6,6 +6,7 @@
 
 // Weights point into the memory-mapped file. Per-layer weights hold all layers back to back.
 struct model {
+    int bits; // of each weight in a matrix
     int dim, hidden, layers, heads, kv_heads, vocab, context;
 
     struct matrix embedding;      // [vocab][dim]

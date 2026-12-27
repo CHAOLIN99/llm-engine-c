@@ -38,7 +38,7 @@ static void check_kernel(const char *name, bool plain) {
     for (int i = 0; i < COLS; i++) {
         x[i] = cosf((float)i * 3);
     }
-    struct team *team = team_open(name, 2);
+    struct team *team = team_open(name, 32, 2);
     EXPECT(team);
     const struct matrix weights = {.floats = w};
     const struct matrix input = {.floats = x};
@@ -66,7 +66,7 @@ static void check(int threads, int others) {
     for (int r = 0; r < ROWS; r++) {
         round_row(bytes + r * COLS, &scales[r], w + r * COLS, COLS);
     }
-    struct team *team = team_open("plain", threads);
+    struct team *team = team_open("plain", 32, threads);
     EXPECT(team && reaches(others + threads));
     for (int job = 0; job < 300; job++) {
         const int rows = 1 + rand() % ROWS;
@@ -89,7 +89,7 @@ static void check(int threads, int others) {
 }
 
 int main(void) {
-    EXPECT(!team_open("fast", 2) && !team_open("plain", 0));
+    EXPECT(!team_open("fast", 32, 2) && !team_open("plain", 32, 0));
     EXPECT(team_threads("3") == 3 && team_threads("64") == 64);
     EXPECT(!team_threads("3abc") && !team_threads("") && !team_threads("65") && !team_threads("4294967299"));
     check_kernel("plain", true);

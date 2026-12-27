@@ -21,7 +21,8 @@ static const char *const USAGE =
 struct options {
     const char *model, *tokenizer, *prompt;
     uint64_t count;
-    struct team *team;
+    const char *kernel;
+    int threads;
     struct sampler sampler;
 };
 
@@ -49,9 +50,9 @@ static uint64_t whole_number(const char *text, double smallest) {
 }
 
 static struct options read_options(int argc, char **argv) {
-    const char *kernel = "accelerate";
-    int threads = 3; // the fastest on an M4 when cold; more only wait for memory
-    struct options o = {.prompt = "", .count = UINT64_MAX, .sampler = {.temperature = 1, .top_p = 0.9f, .random = 1}};
+    // 3 threads are the fastest on an M4 when cold; more only wait for memory.
+    struct options o = {.prompt = "", .count = UINT64_MAX, .kernel = "accelerate", .threads = 3,
+                        .sampler = {.temperature = 1, .top_p = 0.9f, .random = 1}};
     for (int c; (c = getopt(argc, argv, "i:n:t:p:s:k:j:")) != -1;) {
         switch (c) {
         case 'i': o.prompt = optarg; break;
@@ -59,8 +60,8 @@ static struct options read_options(int argc, char **argv) {
         case 't': o.sampler.temperature = (float)number(optarg, 0, 100); break;
         case 'p': o.sampler.top_p = (float)number(optarg, 0, 1); break;
         case 's': o.sampler.random = whole_number(optarg, 0); break;
-        case 'k': kernel = optarg; break;
-        case 'j': threads = team_threads(optarg); break;
+        case 'k': o.kernel = optarg; break;
+        case 'j': o.threads = team_threads(optarg); break;
         default: fputs(USAGE, stderr); exit(2);
         }
     }
@@ -68,12 +69,8 @@ static struct options read_options(int argc, char **argv) {
         fputs(USAGE, stderr);
         exit(2);
     }
-    if (threads == 0) {
+    if (o.threads == 0) {
         fail("-j", "not a whole number from 1 to 64");
-    }
-    o.team = team_open(kernel, threads);
-    if (!o.team) {
-        fail(kernel, "not a kernel, or its threads could not start");
     }
     o.model = argv[optind];
     o.tokenizer = argv[optind + 1];
@@ -124,12 +121,16 @@ int main(int argc, char **argv) {
     if (error) {
         fail(o.tokenizer, error);
     }
-    if (!session_open(&s, &m, o.team)) {
+    struct team *team = team_open(o.kernel, m.bits, o.threads);
+    if (!team) {
+        fail(o.kernel, "not a kernel for this model, or its threads could not start");
+    }
+    if (!session_open(&s, &m, team)) {
         fail(o.model, "not enough memory");
     }
     generate(&s, &t, &o);
     session_close(&s);
-    team_close(o.team);
+    team_close(team);
     tokenizer_close(&t);
     model_close(&m);
     return 0;

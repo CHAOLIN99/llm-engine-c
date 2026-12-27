@@ -61,11 +61,11 @@ static void matvec_accelerate(float *out, struct matrix w, struct matrix x, int 
     cblas_sgemv(CblasRowMajor, CblasNoTrans, rows, cols, 1.0f, w.floats, cols, x.floats, 1, 0.0f, out, 1);
 }
 
-matvec *matvec_named(const char *name) {
+matvec *matvec_named(const char *name, int bits) {
     if (strcmp(name, "plain") == 0) {
         return matvec_plain;
     }
-    if (strcmp(name, "accelerate") == 0 && BLASSetThreading(BLAS_THREADING_SINGLE_THREADED) == 0) {
+    if (strcmp(name, "accelerate") == 0 && bits == 32 && BLASSetThreading(BLAS_THREADING_SINGLE_THREADED) == 0) {
         return matvec_accelerate;
     }
     return NULL;

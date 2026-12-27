@@ -28,8 +28,8 @@ rejects() { # expected message, arguments...
 rejects "fewer stories" $MODEL $TOKENIZER $TEXT 5 plain 1
 rejects "usage" $MODEL $TOKENIZER $TEXT 0 plain 1
 rejects "usage" $MODEL $TOKENIZER $TEXT 2abc plain 1
-rejects "usage" $MODEL $TOKENIZER $TEXT 1 fast 1
-rejects "usage" $MODEL $TOKENIZER $TEXT 1 plain 0
+rejects "no such kernel" $MODEL $TOKENIZER $TEXT 1 fast 1
+rejects "1 to 64" $MODEL $TOKENIZER $TEXT 1 plain 0
 rejects "zero byte" $MODEL $TOKENIZER $MODEL 1 plain 1
 rejects "not a model file" $TOKENIZER $TOKENIZER $TEXT 1 plain 1
 rejects "not a tokenizer" $MODEL $MODEL $TEXT 1 plain 1
