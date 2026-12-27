@@ -7,8 +7,12 @@
 #include <stdbool.h>
 #include <string.h>
 
+static int groups_in(int cols) {
+    return (cols + GROUP - 1) / GROUP;
+}
+
 int packed_size(int cols) {
-    return (cols + GROUP - 1) / GROUP * (2 + GROUP / 2);
+    return groups_in(cols) * (2 + GROUP / 2);
 }
 
 struct matrix matrix_from(struct matrix m, long rows, int cols) {
@@ -74,7 +78,7 @@ static void read_group(float *values, const float *row, int cols, int g) {
 }
 
 void pack_row(uint8_t *packed, float *scales, const float *row, int cols) {
-    const int groups = (cols + GROUP - 1) / GROUP;
+    const int groups = groups_in(cols);
     int8_t *lows = (int8_t *)packed + groups;
     uint8_t *halves = packed + 2 * groups;
     float values[GROUP];
@@ -132,7 +136,7 @@ static void plain_bytes(float *out, struct matrix w, struct matrix x, int rows, 
 }
 
 static void plain_packed(float *out, struct matrix w, struct matrix x, int rows, int cols) {
-    const int groups = (cols + GROUP - 1) / GROUP;
+    const int groups = groups_in(cols);
     for (int r = 0; r < rows; r++) {
         const struct matrix row = matrix_from(w, r, cols);
         const int8_t *lows = (const int8_t *)row.packed + groups;
