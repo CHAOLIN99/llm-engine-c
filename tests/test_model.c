@@ -4,7 +4,7 @@
 #include <unistd.h>
 
 #include "expect.h"
-#include "model.h"
+#include "forward.h"
 
 static const char *const TEMP = "build/test_model.bin";
 static const char *const SMALL = "build/test_model.q8";
@@ -144,11 +144,24 @@ static void expect_small_error(int field, int32_t value, const char *part) {
     EXPECT(error && strstr(error, part));
 }
 
+// 6 hidden values: the rounded input does not fill whole floats, and must still fit in the session.
+static void test_tiny_forward(void) {
+    struct model m;
+    struct session s;
+    struct team *team = team_open("plain", 8, 1);
+    EXPECT(team && !model_open(&m, SMALL) && session_open(&s, &m, team));
+    EXPECT(isfinite(forward(&s, 1, 0)[0]));
+    session_close(&s);
+    team_close(team);
+    model_close(&m);
+}
+
 static void test_small_files(void) {
     test_convert("tests/fixtures/stories260K.bin");
     // Every number differs from the others where it can, and the output is separate.
     write_model((const int32_t[]){4, 6, 2, 2, 1, -5, 7}, 20 + 8 + 32 + 16 + 16 + 32 + 8 + 3 * 48 + 4 + 14 + 20);
     test_convert(TEMP);
+    test_tiny_forward();
     expect_small_error(1, 2, "cannot read");
     expect_small_error(2, 4, "cannot read");
     expect_small_error(10, 2, "cannot read");
@@ -157,8 +170,16 @@ static void test_small_files(void) {
     expect_small_error(7, 3, "head counts");
     expect_small_error(8, 21, "file size");
     expect_small_error(-1, 0, "file size");
-    EXPECT(system("./build/convert-sanitized build/test_model.bin build/test_model.q8 2>/dev/null") != 0); // it exists
+}
+
+// Runs after test_small_files, which leaves a small model in TEMP.
+static void test_converter_refuses(void) {
     convert(TEMP);
+    EXPECT(system("./build/convert-sanitized build/test_model.bin build/test_model.q8 2>/dev/null") != 0);
+    EXPECT(system("./build/convert-sanitized build/test_model.bin build/test_model.q8 2>&1 | grep -q exists") == 0);
+    struct model m;
+    EXPECT(!model_open(&m, SMALL)); // still there and whole
+    model_close(&m);
     EXPECT(system("./build/convert-sanitized build/test_model.q8 build/twice.q8 2>&1 | grep -q already") == 0);
     const float nan = NAN;
     FILE *file = fopen(TEMP, "r+b");
@@ -177,6 +198,7 @@ int main(void) {
     test_separate_output();
     test_bad_files();
     test_small_files();
+    test_converter_refuses();
     puts("model ok");
     return 0;
 }
