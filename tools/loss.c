@@ -90,7 +90,7 @@ int main(int argc, char **argv) {
     }
     struct team *team = team_open(argv[5], m.bits, team_threads(argv[6]));
     if (!team) {
-        return fail(argv[5], "no such kernel for this model, or not 1 to 64 threads");
+        return fail(argv[5], "no such kernel for this model, not 1 to 64 threads, or they could not start");
     }
     error = tokenizer_open(&t, argv[2], m.vocab);
     if (error) {

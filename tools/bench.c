@@ -50,7 +50,7 @@ int main(int argc, char **argv) {
     }
     if (!error) {
         team = team_open(argv[3], m.bits, team_threads(argv[4]));
-        error = team ? NULL : "no such kernel for this model, or not 1 to 64 threads";
+        error = team ? NULL : "no such kernel for this model, not 1 to 64 threads, or they could not start";
     }
     if (!error && !session_open(&s, &m, team)) {
         error = "not enough memory";
