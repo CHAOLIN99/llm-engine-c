@@ -7,9 +7,16 @@
 #include <stdbool.h>
 #include <string.h>
 
+int packed_size(int cols) {
+    return (cols + GROUP - 1) / GROUP * (2 + GROUP / 2);
+}
+
 struct matrix matrix_from(struct matrix m, long rows, int cols) {
     if (m.floats) {
         return (struct matrix){.floats = m.floats + rows * cols};
+    }
+    if (m.packed) {
+        return (struct matrix){.packed = m.packed + rows * packed_size(cols), .scales = m.scales + 2 * rows};
     }
     return (struct matrix){.bytes = m.bytes + rows * cols, .scales = m.scales + rows};
 }
@@ -25,6 +32,77 @@ void round_row(int8_t *bytes, float *scale, const float *row, int cols) {
     const bool usable = *scale >= FLT_MIN; // below it, dividing by the scale is no longer exact
     for (int c = 0; c < cols; c++) {
         bytes[c] = usable ? (int8_t)lrintf(row[c] / *scale) : 0;
+    }
+}
+
+static int nearest_level(float value, float step, float low) {
+    return (int)lrintf(fminf(fmaxf((value - low) / step, 0.0f), 15.0f)); // fmaxf turns 0 / 0 into 0
+}
+
+// Finds the 16 evenly spaced levels, low + (0 to 15) * step, that come close to the values. Starts with
+// their full range, then rounds and fits a line through the result, three times.
+static void fit_levels(float *step, float *low, const float *values) {
+    float largest = values[0];
+    *low = values[0];
+    for (int i = 1; i < GROUP; i++) {
+        largest = fmaxf(largest, values[i]);
+        *low = fminf(*low, values[i]);
+    }
+    *step = (largest - *low) / 15.0f;
+    const double count = GROUP;
+    for (int round = 0; round < 3 && *step > 0.0f; round++) {
+        double levels = 0, squares = 0, sum = 0, products = 0;
+        for (int i = 0; i < GROUP; i++) {
+            const double level = nearest_level(values[i], *step, *low);
+            levels += level;
+            squares += level * level;
+            sum += (double)values[i];
+            products += level * (double)values[i];
+        }
+        const double slope = (count * products - levels * sum) / (count * squares - levels * levels);
+        *step = (float)slope;
+        *low = (float)((sum - slope * levels) / count);
+    }
+}
+
+// Copies group g of a row, filled up with zeros.
+static void read_group(float *values, const float *row, int cols, int g) {
+    for (int i = 0; i < GROUP; i++) {
+        const int c = g * GROUP + i;
+        values[i] = c < cols ? row[c] : 0.0f;
+    }
+}
+
+void pack_row(uint8_t *packed, float *scales, const float *row, int cols) {
+    const int groups = (cols + GROUP - 1) / GROUP;
+    int8_t *lows = (int8_t *)packed + groups;
+    uint8_t *halves = packed + 2 * groups;
+    float values[GROUP];
+    float step;
+    float low;
+    memset(packed, 0, (size_t)packed_size(cols));
+    scales[0] = scales[1] = 0.0f;
+    for (int c = 0; c < cols; c++) {
+        if (!isfinite(row[c])) {
+            scales[0] = scales[1] = NAN;
+            return;
+        }
+    }
+    for (int g = 0; g < groups; g++) {
+        read_group(values, row, cols, g);
+        fit_levels(&step, &low, values);
+        scales[0] = fmaxf(scales[0], step / 255.0f);
+        scales[1] = fmaxf(scales[1], fabsf(low) / 127.0f);
+    }
+    for (int g = 0; g < groups; g++) {
+        read_group(values, row, cols, g);
+        fit_levels(&step, &low, values); // again, which is simpler than keeping them all
+        packed[g] = scales[0] >= FLT_MIN ? (uint8_t)lrintf(step / scales[0]) : 0;
+        lows[g] = scales[1] >= FLT_MIN ? (int8_t)lrintf(low / scales[1]) : 0;
+        for (int i = 0; i < GROUP; i++) { // the levels closest to what the rounded step and low give
+            const int level = nearest_level(values[i], packed[g] * scales[0], (float)lows[g] * scales[1]);
+            halves[g * GROUP / 2 + i % (GROUP / 2)] |= (uint8_t)(i < GROUP / 2 ? level : level << 4);
+        }
     }
 }
 
@@ -50,9 +128,31 @@ static void plain_bytes(float *out, struct matrix w, struct matrix x, int rows, 
     }
 }
 
+static void plain_packed(float *out, struct matrix w, struct matrix x, int rows, int cols) {
+    const int groups = (cols + GROUP - 1) / GROUP;
+    for (int r = 0; r < rows; r++) {
+        const struct matrix row = matrix_from(w, r, cols);
+        const int8_t *lows = (const int8_t *)row.packed + groups;
+        const uint8_t *halves = row.packed + 2 * groups;
+        int64_t steps = 0;
+        int64_t shift = 0;
+        for (int c = 0; c < cols; c++) {
+            const int g = c / GROUP;
+            const int i = c % GROUP;
+            const int both = halves[g * GROUP / 2 + i % (GROUP / 2)];
+            const int level = i < GROUP / 2 ? both & 15 : both >> 4;
+            steps += level * row.packed[g] * x.bytes[c];
+            shift += lows[g] * x.bytes[c];
+        }
+        out[r] = ((float)steps * row.scales[0] + (float)shift * row.scales[1]) * x.scales[0];
+    }
+}
+
 void matvec_plain(float *out, struct matrix w, struct matrix x, int rows, int cols) {
     if (w.floats) {
         plain_floats(out, w.floats, x.floats, rows, cols);
+    } else if (w.packed) {
+        plain_packed(out, w, x, rows, cols);
     } else {
         plain_bytes(out, w, x, rows, cols);
     }

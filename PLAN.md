@@ -81,7 +81,10 @@ One checkbox is one PR of at most 400 changed lines. A deep clean follows every 
 - [x] 8-bit weights: file format, loader and converter.
 - [x] 8-bit weights: a fast kernel, bit for bit the same as the plain one.
 - [x] Record the 8-bit weights at 1, 2, 3, 4, 6, 8 and 10 threads, measured on `main`.
-- [ ] 4-bit weights: the same.
+- [x] 4-bit weights: packing and multiplying them, with the plain loops. Groups of 32 weights, each with a step and a low of 8 bits, chosen by the owner on 2026-12-26 over groups of 16: smaller and faster, for more loss (`src/kernels.h` has the layout). The input is rounded to bytes, as for 8-bit weights.
+- [ ] 4-bit weights: file format, loader and converter.
+- [ ] 4-bit weights: a fast kernel.
+- [ ] Record the 4-bit weights, measured on `main`.
 
 **M4: publish**
 - [ ] Final table and chart in the README, all from one session on one commit, with llama2.c and llama.cpp rerun in that same session. Hot runs with a full battery: charging may have slowed the first ones.

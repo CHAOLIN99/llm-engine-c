@@ -3,13 +3,22 @@
 
 #include <stdint.h>
 
-// Values stored row by row: floats, or whole numbers from -127 to 127 with one scale per row.
+// Values stored row by row, in one of three ways: floats, bytes from -127 to 127 with one scale per row,
+// or packed into 4 bits. A packed row has groups of GROUP values, the last one filled up with zeros. It
+// holds one uint8 per group, its step; one int8 per group, its low; then 16 bytes per group: the low halves
+// are its first 16 values, the high halves the others. scales has two numbers per packed row.
+// value = (0 to 15) * step * scales[0] + low * scales[1]
 // A broken model file can hold -128 too. model_open refuses rows of bytes longer than MODEL_LONGEST_ROW.
 struct matrix {
-    const float *floats; // NULL when the values are bytes
+    const float *floats; // two of these three are NULL
     const int8_t *bytes;
+    const uint8_t *packed;
     const float *scales; // for bytes: value = byte * scale of its row
 };
+enum { GROUP = 32 };
+
+// The size of one packed row.
+int packed_size(int cols);
 
 // The same matrix without its first `rows` rows.
 struct matrix matrix_from(struct matrix m, long rows, int cols);
@@ -17,7 +26,10 @@ struct matrix matrix_from(struct matrix m, long rows, int cols);
 // Rounds one row to bytes. The scale is NaN when a value is not finite, so that errors stay visible.
 void round_row(int8_t *bytes, float *scale, const float *row, int cols);
 
-// out[rows] = w[rows][cols] * x[cols]. x is a matrix of one row, of the same kind as w.
+// Packs one row into packed_size(cols) bytes and two scales. The scales are NaN when a value is not finite.
+void pack_row(uint8_t *packed, float *scales, const float *row, int cols);
+
+// out[rows] = w[rows][cols] * x[cols]. x is a matrix of one row, floats for floats and otherwise bytes.
 typedef void matvec(float *out, struct matrix w, struct matrix x, int rows, int cols);
 
 matvec matvec_plain; // the reference for every other one
