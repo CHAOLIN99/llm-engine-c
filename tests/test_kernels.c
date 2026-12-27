@@ -1,6 +1,7 @@
 #include <Accelerate/Accelerate.h>
 #include <float.h>
 #include <math.h>
+#include <string.h>
 
 #include "expect.h"
 #include "kernels.h"
@@ -52,6 +53,8 @@ static void test_rounding(void) {
     EXPECT(scale == 0 && bytes[0] == 0 && bytes[3] == 0);
     round_row(bytes, &scale, (const float[]){1e-37f, 1e-37f, 0, 0}, 4); // the scale is too small to divide by exactly
     EXPECT(scale > 0 && scale < FLT_MIN && bytes[0] == 0);
+    round_row(bytes, &scale, (const float[]){3e38f, 3e38f, 3e38f, -3e38f}, 4); // the sum is not finite, each value is
+    EXPECT(bytes[0] == 127 && bytes[3] == -127);
     round_row(bytes, &scale, (const float[]){1, NAN, 0, 0}, 4);
     EXPECT(isnan(scale));
     round_row(bytes, &scale, (const float[]){1, 0, 0, -INFINITY}, 4);
@@ -67,6 +70,13 @@ static void test_bytes(void) {
     EXPECT(out[0] == 27 * 2 * 4 && out[1] == 54 * 0.5f * 4);
     matvec_plain(out, matrix_from(w, 2, 3), x, 1, 3);
     EXPECT(out[0] == 127 * (1 - 2 - 10) * 4);
+
+    enum { WIDE = 140000 }; // the sum does not fit in 32 bits
+    static int8_t largest[WIDE];
+    memset(largest, 127, sizeof largest);
+    const struct matrix wide = {.bytes = largest, .scales = (const float[]){1}};
+    matvec_plain(out, wide, wide, 1, WIDE);
+    EXPECT(out[0] == (float)(127L * 127 * WIDE));
 }
 
 int main(void) {

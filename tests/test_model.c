@@ -28,7 +28,9 @@ static void expect_error(const int32_t header[7], int floats, const char *part) 
 // Expected values were read from stories260K.pt with PyTorch, not from the .bin.
 static void test_real_model(void) {
     struct model m;
+    memset(&m, 0xff, sizeof m); // whatever was there must not matter
     EXPECT(!model_open(&m, "tests/fixtures/stories260K.bin"));
+    EXPECT(!m.query.bytes && !m.query.scales);
     EXPECT(m.dim == 64 && m.hidden == 172 && m.layers == 5 && m.heads == 8);
     EXPECT(m.kv_heads == 4 && m.vocab == 512 && m.context == 512);
 

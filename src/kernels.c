@@ -15,12 +15,12 @@ struct matrix matrix_from(struct matrix m, long rows, int cols) {
 
 void round_row(int8_t *bytes, float *scale, const float *row, int cols) {
     float largest = 0.0f;
-    float sum = 0.0f;
+    bool finite = true;
     for (int c = 0; c < cols; c++) {
         largest = fmaxf(largest, fabsf(row[c]));
-        sum += fabsf(row[c]); // fmaxf skips NaN, a sum does not
+        finite = finite && isfinite(row[c]); // fmaxf skips NaN
     }
-    *scale = isfinite(sum) ? largest / 127.0f : NAN;
+    *scale = finite ? largest / 127.0f : NAN;
     const bool usable = *scale >= FLT_MIN; // below it, dividing by the scale is no longer exact
     for (int c = 0; c < cols; c++) {
         bytes[c] = usable ? (int8_t)lrintf(row[c] / *scale) : 0;
@@ -41,7 +41,7 @@ static void plain_floats(float *out, const float *w, const float *x, int rows, i
 static void plain_bytes(float *out, struct matrix w, struct matrix x, int rows, int cols) {
     for (int r = 0; r < rows; r++) {
         const int8_t *row = w.bytes + (long)r * cols;
-        int sum = 0;
+        int64_t sum = 0; // 32 bits hold only 133,144 of the largest products
         for (int c = 0; c < cols; c++) {
             sum += row[c] * x.bytes[c];
         }
