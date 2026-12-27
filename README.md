@@ -63,7 +63,7 @@ Measured in a session of their own, with Accelerate again for comparison:
 | 32-bit, Accelerate | 3 | 1,284 (1,278-1,288) | 209 (208-209) |
 | 8-bit, our own NEON code | 1 | 3,603 (3,561-3,624) | 448 (447-449) |
 | | 2 | 4,424 (4,397-4,468) | 452 (449-453) |
-| | **3** (the default) | **4,334 (4,300-4,366)** | **446 (433-447)** |
+| | 3 (the default) | 4,334 (4,300-4,366) | 446 (433-447) |
 | | 4 | 4,462 (4,357-4,472) | 445 (435-445) |
 | | 6 | 3,616 (3,472-3,644) | 449 (448-456) |
 | | 8 | 3,471 (3,367-3,553) | 412 (399-420) |
@@ -75,8 +75,8 @@ Measured in a session of their own, with Accelerate again for comparison:
 | Peak memory | 69 MB | 23 MB | 458 MB | 130 MB |
 | Loss per token | 0.8592 | 0.8629 | 0.6067 | 0.6076 |
 
-- **3.4 times as fast on stories15M and 2.1 times on stories110M, for 0.4% and 0.1% more loss.** The fourth digit of an 8-bit loss is not exact: changing the values by one part in ten million moves it by up to 0.0005.
-- **More threads do not help stories110M.** One core alone already reads the weights from memory almost as fast as the four fast cores together can ([#28](https://github.com/CHAOLIN99/llm-engine-c/pull/28)). The weights of stories15M are small enough for the caches, so there up to 4 threads help.
+- **3.4 times as fast on stories15M and 2.1 times on stories110M, for 0.4% and 0.1% more loss.** The fourth digit of an 8-bit loss is not exact: in 12 test runs, tiny random changes to the values moved it by up to 0.0005.
+- **More threads do not help stories110M.** One core alone already reads the weights from memory almost as fast as the four fast cores together can ([#28](https://github.com/CHAOLIN99/llm-engine-c/pull/28)). The weights of stories15M are small enough for the caches, and there a second thread helps. 3 and 4 threads add little when generating, but do read a prompt faster.
 - Reading a prompt with 3 threads: 7,240 and 497 tokens per second, against 1,402 and 220 with 32-bit weights.
 - Measured on 2026-12-26 at commit `8c074b0` on the same Mac, cold, on mains power with a full battery, thread counts in a random order. Not measured hot yet.
 
