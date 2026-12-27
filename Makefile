@@ -8,7 +8,7 @@ build/llm: $(wildcard src/*) Makefile
 	mkdir -p build
 	$(CC) $(CFLAGS) $(wildcard src/*.c) $(LDLIBS) -o $@
 
-build/bench build/loss: build/%: tools/%.c $(wildcard src/*) Makefile
+build/bench build/loss build/convert: build/%: tools/%.c $(wildcard src/*) Makefile
 	mkdir -p build
 	$(CC) $(CFLAGS) -Isrc $< $(PARTS) $(LDLIBS) -o $@
 
@@ -16,7 +16,7 @@ build/bench build/loss: build/%: tools/%.c $(wildcard src/*) Makefile
 
 verify: test unused duplicates complexity
 
-test: $(TESTS) build/test_team-threads build/llm-sanitized build/loss-sanitized
+test: $(TESTS) build/test_team-threads build/llm-sanitized build/loss-sanitized build/convert-sanitized
 	for t in $(TESTS); do ./$$t || exit 1; done
 	./build/test_team-threads
 	sh tests/test_llm.sh ./build/llm-sanitized
@@ -36,7 +36,7 @@ build/test_team-threads: tests/test_team.c tests/expect.h $(wildcard src/*) Make
 	mkdir -p build
 	$(CC) $(CFLAGS) -fsanitize=thread -Isrc $< $(PARTS) $(LDLIBS) -o $@
 
-build/loss-sanitized: tools/loss.c $(wildcard src/*) Makefile
+build/loss-sanitized build/convert-sanitized: build/%-sanitized: tools/%.c $(wildcard src/*) Makefile
 	mkdir -p build
 	$(CC) $(CFLAGS) $(SANITIZE) -Isrc $< $(PARTS) $(LDLIBS) -o $@
 

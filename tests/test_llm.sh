@@ -33,6 +33,13 @@ tell -p 1 -n 3         # every token is a candidate
 tell -n 5 -i "Tim had a dog"
 [ "$story" = "Tim had a dog" ] || fail "a prompt of exactly -n tokens"
 
+# An 8-bit model picks a kernel that can read it, and tells a story.
+SMALL=build/test_llm.q8
+rm -f $SMALL
+./build/convert-sanitized $MODEL $SMALL || fail "cannot convert"
+story=$("$LLM" -t 0 -n 5 $SMALL $TOKENIZER) || fail "exit status $? with 8 bits"
+[ "$story" = "$(head -c ${#story} tests/fixtures/stories260K.txt)" ] || fail "the 8-bit story starts differently"
+
 rejects() { # expected message, arguments...
   want=$1; shift
   if out=$("$LLM" "$@" 2>&1); then fail "accepted: $*"; fi
@@ -45,6 +52,7 @@ rejects "allowed range" -p 1.5 $MODEL $TOKENIZER
 rejects "allowed range" -n 1.9 $MODEL $TOKENIZER
 rejects "allowed range" -s 9007199254740993 $MODEL $TOKENIZER
 rejects "not a kernel" -k fast $MODEL $TOKENIZER
+rejects "not a kernel" -k accelerate $SMALL $TOKENIZER
 rejects "from 1 to 64" -j 0 $MODEL $TOKENIZER
 rejects "not a model file" $TOKENIZER $TOKENIZER
 rejects "not a tokenizer" $MODEL $MODEL

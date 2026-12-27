@@ -24,6 +24,7 @@ bool session_open(struct session *s, const struct model *m, struct team *team) {
         {&s->up, hidden},
         {&s->scores, context},
         {&s->logits, (size_t)m->vocab},
+        {&s->rounded, (dim > hidden ? dim : hidden) / sizeof(float) + 1},
     };
     const size_t count = sizeof parts / sizeof parts[0];
 
@@ -105,7 +106,14 @@ static void attend(float *out, const float *query, const float *keys, const floa
 
 // Multiplies x by the `rows` rows of w that start at row `from`.
 static void multiply(struct session *s, float *out, struct matrix w, long from, const float *x, int rows, int cols) {
-    team_multiply(s->team, out, matrix_from(w, from, cols), (struct matrix){.floats = x}, rows, cols);
+    struct matrix input = {.floats = x};
+    float scale;
+    if (w.bytes) {
+        int8_t *bytes = (int8_t *)s->rounded;
+        round_row(bytes, &scale, x, cols);
+        input = (struct matrix){.bytes = bytes, .scales = &scale};
+    }
+    team_multiply(s->team, out, matrix_from(w, from, cols), input, rows, cols);
 }
 
 static void attention(struct session *s, int layer, int position) {
@@ -145,7 +153,10 @@ static void feed_forward(struct session *s, int layer) {
 
 float *forward(struct session *s, int token, int position) {
     const struct model *m = s->model;
-    memcpy(s->state, m->embedding.floats + (long)token * m->dim, (size_t)m->dim * sizeof *s->state);
+    const struct matrix start = matrix_from(m->embedding, token, m->dim);
+    for (int i = 0; i < m->dim; i++) {
+        s->state[i] = start.floats ? start.floats[i] : (float)start.bytes[i] * start.scales[0];
+    }
     for (int layer = 0; layer < m->layers; layer++) {
         const long norm = (long)layer * m->dim;
         normalize(s->normed, s->state, m->attention_norm + norm, m->dim);

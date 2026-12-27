@@ -15,7 +15,8 @@ static const char *const USAGE =
     "  -t value  temperature: 0 always takes the likeliest token, higher is more varied (default 1)\n"
     "  -p value  choose among the likeliest tokens that together reach this share (default 0.9)\n"
     "  -s seed   the same seed gives the same story (default 1)\n"
-    "  -k name   how to multiply: accelerate, or plain to use the slow reference (default accelerate)\n"
+    "  -k name   how to multiply: accelerate, or plain to use the slow reference (default accelerate,\n"
+    "            or plain for 8-bit models, which accelerate cannot read)\n"
     "  -j count  threads that share the work (default 3)\n";
 
 struct options {
@@ -51,7 +52,7 @@ static uint64_t whole_number(const char *text, double smallest) {
 
 static struct options read_options(int argc, char **argv) {
     // 3 threads are the fastest on an M4 when cold; more only wait for memory.
-    struct options o = {.prompt = "", .count = UINT64_MAX, .kernel = "accelerate", .threads = 3,
+    struct options o = {.prompt = "", .count = UINT64_MAX, .threads = 3,
                         .sampler = {.temperature = 1, .top_p = 0.9f, .random = 1}};
     for (int c; (c = getopt(argc, argv, "i:n:t:p:s:k:j:")) != -1;) {
         switch (c) {
@@ -121,9 +122,10 @@ int main(int argc, char **argv) {
     if (error) {
         fail(o.tokenizer, error);
     }
-    struct team *team = team_open(o.kernel, m.bits, o.threads);
+    const char *kernel = o.kernel ? o.kernel : m.bits == 32 ? "accelerate" : "plain";
+    struct team *team = team_open(kernel, m.bits, o.threads);
     if (!team) {
-        fail(o.kernel, "not a kernel for this model, or its threads could not start");
+        fail(kernel, "not a kernel for this model, or its threads could not start");
     }
     if (!session_open(&s, &m, team)) {
         fail(o.model, "not enough memory");

@@ -22,6 +22,7 @@ struct session {
     float *up;       // [hidden]
     float *scores;   // [context]
     float *logits;   // [vocab]
+    float *rounded;  // room for [the larger of dim and hidden] bytes: the input of an 8-bit multiplication
 };
 
 // Returns false when there is not enough memory. Close the session only after success.
