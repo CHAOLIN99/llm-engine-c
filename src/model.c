@@ -49,19 +49,19 @@ static const char *find_weights(struct model *m, bool separate_output) {
         const float **start;
         int64_t count;
     } parts[] = {
-        {&m->embedding, m->vocab * dim},
+        {&m->embedding.floats, m->vocab * dim},
         {&m->attention_norm, layers * dim},
-        {&m->query, square},
-        {&m->key, shared},
-        {&m->value, shared},
-        {&m->attention_out, square},
+        {&m->query.floats, square},
+        {&m->key.floats, shared},
+        {&m->value.floats, shared},
+        {&m->attention_out.floats, square},
         {&m->hidden_norm, layers * dim},
-        {&m->gate, wide},
-        {&m->down, wide},
-        {&m->up, wide},
+        {&m->gate.floats, wide},
+        {&m->down.floats, wide},
+        {&m->up.floats, wide},
         {&m->final_norm, dim},
         {&positions, m->context * head},
-        {&m->output, separate_output ? m->vocab * dim : 0},
+        {&m->output.floats, separate_output ? m->vocab * dim : 0},
     };
     const int count = sizeof parts / sizeof parts[0];
 
@@ -85,6 +85,7 @@ static const char *find_weights(struct model *m, bool separate_output) {
 }
 
 const char *model_open(struct model *m, const char *path) {
+    *m = (struct model){0};
     const char *error = file_open(&m->file, path, HEADER_BYTES);
     if (error) {
         return error;

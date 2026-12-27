@@ -33,18 +33,18 @@ static void test_real_model(void) {
     EXPECT(m.kv_heads == 4 && m.vocab == 512 && m.context == 512);
 
     const int last = 4;
-    EXPECT(m.embedding[0] == -0.294748783f);
+    EXPECT(m.embedding.floats[0] == -0.294748783f);
     EXPECT(m.attention_norm[last * 64] == 1.34015048f);
-    EXPECT(m.query[last * 64 * 64] == -0.00577698788f);
-    EXPECT(m.key[last * 32 * 64] == -0.0258608498f);
-    EXPECT(m.value[last * 32 * 64] == 0.0565231182f);
-    EXPECT(m.attention_out[last * 64 * 64] == -0.0425610989f);
+    EXPECT(m.query.floats[last * 64 * 64] == -0.00577698788f);
+    EXPECT(m.key.floats[last * 32 * 64] == -0.0258608498f);
+    EXPECT(m.value.floats[last * 32 * 64] == 0.0565231182f);
+    EXPECT(m.attention_out.floats[last * 64 * 64] == -0.0425610989f);
     EXPECT(m.hidden_norm[last * 64] == 1.03442419f);
-    EXPECT(m.gate[last * 172 * 64] == 0.160350204f);
-    EXPECT(m.down[last * 64 * 172] == -0.0479126498f);
-    EXPECT(m.up[last * 172 * 64] == 0.0124972966f);
+    EXPECT(m.gate.floats[last * 172 * 64] == 0.160350204f);
+    EXPECT(m.down.floats[last * 64 * 172] == -0.0479126498f);
+    EXPECT(m.up.floats[last * 172 * 64] == 0.0124972966f);
     EXPECT(m.final_norm[63] == 1.7077769f);
-    EXPECT(m.output == m.embedding);
+    EXPECT(m.output.floats == m.embedding.floats);
     model_close(&m);
 }
 
@@ -55,7 +55,7 @@ static void test_separate_output(void) {
     EXPECT(!model_open(&m, TEMP));
     EXPECT(m.vocab == 3);
     EXPECT(m.final_norm[0] == 44);
-    EXPECT(m.output[0] == 56 && m.output[5] == 61);
+    EXPECT(m.output.floats[0] == 56 && m.output.floats[5] == 61);
     model_close(&m);
 }
 

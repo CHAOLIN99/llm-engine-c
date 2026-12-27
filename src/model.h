@@ -2,23 +2,24 @@
 #define MODEL_H
 
 #include "file.h"
+#include "kernels.h"
 
 // Weights point into the memory-mapped file. Per-layer weights hold all layers back to back.
 struct model {
     int dim, hidden, layers, heads, kv_heads, vocab, context;
 
-    const float *embedding;      // [vocab][dim]
-    const float *attention_norm; // [layers][dim]
-    const float *query;          // [layers][dim][dim]
-    const float *key;            // [layers][kv_heads * head size][dim]
-    const float *value;          // [layers][kv_heads * head size][dim]
-    const float *attention_out;  // [layers][dim][dim]
-    const float *hidden_norm;    // [layers][dim]
-    const float *gate;           // [layers][hidden][dim]
-    const float *down;           // [layers][dim][hidden]
-    const float *up;             // [layers][hidden][dim]
-    const float *final_norm;     // [dim]
-    const float *output;         // [vocab][dim]; the embedding when the file has no separate one
+    struct matrix embedding;      // [vocab][dim]
+    const float *attention_norm;  // [layers][dim]
+    struct matrix query;          // [layers][dim][dim]
+    struct matrix key;            // [layers][kv_heads * head size][dim]
+    struct matrix value;          // [layers][kv_heads * head size][dim]
+    struct matrix attention_out;  // [layers][dim][dim]
+    const float *hidden_norm;     // [layers][dim]
+    struct matrix gate;           // [layers][hidden][dim]
+    struct matrix down;           // [layers][dim][hidden]
+    struct matrix up;             // [layers][hidden][dim]
+    const float *final_norm;      // [dim]
+    struct matrix output;         // [vocab][dim]; the embedding when the file has no separate one
 
     struct file file;
 };

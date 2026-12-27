@@ -4,8 +4,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "kernels.h"
-
 bool session_open(struct session *s, const struct model *m, struct team *team) {
     const size_t dim = (size_t)m->dim;
     const size_t hidden = (size_t)m->hidden;
@@ -105,20 +103,25 @@ static void attend(float *out, const float *query, const float *keys, const floa
     }
 }
 
+// Multiplies x by the `rows` rows of w that start at row `from`.
+static void multiply(struct session *s, float *out, struct matrix w, long from, const float *x, int rows, int cols) {
+    team_multiply(s->team, out, matrix_from(w, from, cols), (struct matrix){.floats = x}, rows, cols);
+}
+
 static void attention(struct session *s, int layer, int position) {
     const struct model *m = s->model;
     const int size = m->dim / m->heads;
     const int shared = size * m->kv_heads;
     const int sharing = m->heads / m->kv_heads;
-    const long square = (long)layer * m->dim * m->dim;
-    const long narrow = (long)layer * shared * m->dim;
+    const long square = (long)layer * m->dim;
+    const long narrow = (long)layer * shared;
     float *keys = s->keys + (long)layer * m->context * shared;
     float *values = s->values + (long)layer * m->context * shared;
     float *key = keys + (long)position * shared;
 
-    team_multiply(s->team, s->query, m->query + square, s->normed, m->dim, m->dim);
-    team_multiply(s->team, key, m->key + narrow, s->normed, shared, m->dim);
-    team_multiply(s->team, values + (long)position * shared, m->value + narrow, s->normed, shared, m->dim);
+    multiply(s, s->query, m->query, square, s->normed, m->dim, m->dim);
+    multiply(s, key, m->key, narrow, s->normed, shared, m->dim);
+    multiply(s, values + (long)position * shared, m->value, narrow, s->normed, shared, m->dim);
     rotate(s->query, m->heads, size, position);
     rotate(key, m->kv_heads, size, position);
     for (int h = 0; h < m->heads; h++) {
@@ -126,23 +129,23 @@ static void attention(struct session *s, int layer, int position) {
         attend(s->mixed + h * size, s->query + h * size, keys + from, values + from, s->scores, size, shared,
                position);
     }
-    team_multiply(s->team, s->change, m->attention_out + square, s->mixed, m->dim, m->dim);
+    multiply(s, s->change, m->attention_out, square, s->mixed, m->dim, m->dim);
 }
 
 static void feed_forward(struct session *s, int layer) {
     const struct model *m = s->model;
-    const long wide = (long)layer * m->dim * m->hidden;
-    team_multiply(s->team, s->gate, m->gate + wide, s->normed, m->hidden, m->dim);
-    team_multiply(s->team, s->up, m->up + wide, s->normed, m->hidden, m->dim);
+    const long wide = (long)layer * m->hidden;
+    multiply(s, s->gate, m->gate, wide, s->normed, m->hidden, m->dim);
+    multiply(s, s->up, m->up, wide, s->normed, m->hidden, m->dim);
     for (int i = 0; i < m->hidden; i++) {
         s->gate[i] = s->gate[i] / (1.0f + expf(-s->gate[i])) * s->up[i];
     }
-    team_multiply(s->team, s->change, m->down + wide, s->gate, m->dim, m->hidden);
+    multiply(s, s->change, m->down, (long)layer * m->dim, s->gate, m->dim, m->hidden);
 }
 
 float *forward(struct session *s, int token, int position) {
     const struct model *m = s->model;
-    memcpy(s->state, m->embedding + (long)token * m->dim, (size_t)m->dim * sizeof *s->state);
+    memcpy(s->state, m->embedding.floats + (long)token * m->dim, (size_t)m->dim * sizeof *s->state);
     for (int layer = 0; layer < m->layers; layer++) {
         const long norm = (long)layer * m->dim;
         normalize(s->normed, s->state, m->attention_norm + norm, m->dim);
@@ -153,6 +156,6 @@ float *forward(struct session *s, int token, int position) {
         add(s->state, s->change, m->dim);
     }
     normalize(s->normed, s->state, m->final_norm, m->dim);
-    team_multiply(s->team, s->logits, m->output, s->normed, m->vocab, m->dim);
+    multiply(s, s->logits, m->output, 0, s->normed, m->vocab, m->dim);
     return s->logits;
 }
