@@ -175,6 +175,7 @@ static void test_small_files(void) {
 // Runs after test_small_files, which leaves a small model in TEMP.
 static void test_converter_refuses(void) {
     convert(TEMP);
+    EXPECT(system("./build/convert-sanitized build/test_model.bin build/test_model.q8 2>/dev/null") != 0);
     EXPECT(system("./build/convert-sanitized build/test_model.bin build/test_model.q8 2>&1 | grep -q exists") == 0);
     struct model m;
     EXPECT(!model_open(&m, SMALL)); // still there and whole
