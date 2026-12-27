@@ -29,6 +29,9 @@ TEXT=build/test_loss.txt
 printf 'Once upon a' > $TEXT
 matches 1 3 0.090198 $SMALL
 TEXT=tests/fixtures/loss.txt
+plain=$("$LOSS" $SMALL $TOKENIZER $TEXT 4 plain 1) || fail "exit status $? with plain"
+neon=$("$LOSS" $SMALL $TOKENIZER $TEXT 4 neon 3) || fail "exit status $? with neon"
+[ "$neon" = "$plain" ] || fail "neon gave $neon, plain gave $plain"
 
 rejects() { # expected message, arguments...
   want=$1; shift
@@ -41,6 +44,7 @@ rejects "usage" $MODEL $TOKENIZER $TEXT 2abc plain 1
 rejects "no such kernel" $MODEL $TOKENIZER $TEXT 1 fast 1
 rejects "1 to 64" $MODEL $TOKENIZER $TEXT 1 plain 0
 rejects "no such kernel" $SMALL $TOKENIZER $TEXT 1 accelerate 1
+rejects "no such kernel" $MODEL $TOKENIZER $TEXT 1 neon 1
 rejects "zero byte" $MODEL $TOKENIZER $MODEL 1 plain 1
 rejects "not a model file" $TOKENIZER $TOKENIZER $TEXT 1 plain 1
 rejects "not a tokenizer" $MODEL $MODEL $TEXT 1 plain 1

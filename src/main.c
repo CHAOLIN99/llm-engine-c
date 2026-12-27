@@ -14,8 +14,8 @@ static const char *const USAGE =
     "  -t value  temperature: 0 always takes the likeliest token, higher is more varied (default 1)\n"
     "  -p value  choose among the likeliest tokens that together reach this share (default 0.9)\n"
     "  -s seed   the same seed gives the same story (default 1)\n"
-    "  -k name   how to multiply: accelerate, or plain to use the slow reference (default accelerate,\n"
-    "            or plain for 8-bit models, which accelerate cannot read)\n"
+    "  -k name   how to multiply: accelerate for 32-bit models and neon for 8-bit ones (the defaults),\n"
+    "            or plain, the slow reference for both\n"
     "  -j count  threads that share the work (default 3)\n";
 
 struct options {
@@ -121,7 +121,7 @@ int main(int argc, char **argv) {
     if (error) {
         fail(o.tokenizer, error);
     }
-    const char *kernel = o.kernel ? o.kernel : m.bits == 32 ? "accelerate" : "plain";
+    const char *kernel = o.kernel ? o.kernel : m.bits == 32 ? "accelerate" : "neon";
     struct team *team = team_open(kernel, m.bits, o.threads);
     if (!team) {
         fail(kernel, "not a kernel for this model, or its threads could not start");

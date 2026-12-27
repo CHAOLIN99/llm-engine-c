@@ -168,6 +168,8 @@ static void test_small_files(void) {
     expect_small_error(15, 1, "cannot read");
     expect_small_error(3, 0, "out of range");
     expect_small_error(7, 3, "head counts");
+    expect_small_error(4, (1 << 17) + 1, "too long");
+    expect_small_error(4, 1 << 17, "file size");
     expect_small_error(8, 21, "file size");
     expect_small_error(-1, 0, "file size");
 }

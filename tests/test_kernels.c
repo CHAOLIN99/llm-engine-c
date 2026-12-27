@@ -1,6 +1,7 @@
 #include <Accelerate/Accelerate.h>
 #include <float.h>
 #include <math.h>
+#include <stdbool.h>
 #include <string.h>
 
 #include "expect.h"
@@ -39,6 +40,35 @@ static void compare(matvec *fast, int rows, int cols) {
     }
     free(w);
     free(x);
+    free(want);
+    free(got);
+}
+
+// Whole numbers add up exactly, so here the results must be the same to the last bit.
+static void compare_bytes(matvec *fast, int rows, int cols, bool largest) {
+    int8_t *w = malloc((size_t)rows * (size_t)cols);
+    int8_t *x = malloc((size_t)cols);
+    float *scales = malloc((size_t)rows * sizeof *scales);
+    float *want = malloc((size_t)rows * sizeof *want);
+    float *got = calloc((size_t)rows, sizeof *got);
+    EXPECT(w && x && scales && want && got);
+    for (long i = 0; i < (long)rows * cols; i++) {
+        w[i] = (int8_t)(largest ? -128 : rand() % 256 - 128);
+    }
+    for (int i = 0; i < cols; i++) {
+        x[i] = (int8_t)(largest ? -127 : rand() % 255 - 127);
+    }
+    for (int r = 0; r < rows; r++) {
+        scales[r] = (float)rand() / (float)RAND_MAX;
+    }
+    const struct matrix weights = {.bytes = w, .scales = scales};
+    const struct matrix input = {.bytes = x, .scales = &(const float){0.3f}};
+    matvec_plain(want, weights, input, rows, cols);
+    fast(got, weights, input, rows, cols);
+    EXPECT(memcmp(got, want, (size_t)rows * sizeof *got) == 0);
+    free(w);
+    free(x);
+    free(scales);
     free(want);
     free(got);
 }
@@ -93,6 +123,12 @@ int main(void) {
             compare(matvec_named("accelerate", 32), rows, cols);
         }
     }
+    for (int rows = 1; rows <= 9; rows++) {
+        for (int cols = 1; cols <= 70; cols++) {
+            compare_bytes(matvec_named("neon", 8), rows, cols, false);
+        }
+    }
+    compare_bytes(matvec_named("neon", 8), 4, 1 << 17, true); // the longest row that model_open accepts
     compare(matvec_named("accelerate", 32), 768, 288);
     compare(matvec_named("accelerate", 32), 32000, 288);
 
@@ -101,7 +137,8 @@ int main(void) {
     EXPECT(matvec_named("plain", 32) == matvec_plain);
     EXPECT(matvec_named("accelerate", 32) != matvec_plain);
     EXPECT(BLASGetThreading() == BLAS_THREADING_SINGLE_THREADED);
-    EXPECT(!matvec_named("fast", 32) && !matvec_named("accelerate", 8));
+    EXPECT(!matvec_named("fast", 32) && !matvec_named("accelerate", 8) && !matvec_named("neon", 32));
+    EXPECT(matvec_named("neon", 8) != matvec_plain);
     puts("kernels ok");
     return 0;
 }

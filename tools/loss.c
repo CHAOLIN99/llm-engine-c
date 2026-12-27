@@ -77,7 +77,7 @@ int main(int argc, char **argv) {
     char *rest = "";
     const long stories = argc == 7 ? strtol(argv[4], &rest, 10) : 0;
     if (stories < 1 || *rest) {
-        fputs("usage: loss model.bin tokenizer.bin text.txt stories plain|accelerate threads\n", stderr);
+        fputs("usage: loss model.bin tokenizer.bin text.txt stories plain|accelerate|neon threads\n", stderr);
         return 2;
     }
     struct model m;
