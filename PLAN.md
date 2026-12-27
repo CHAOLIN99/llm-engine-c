@@ -80,7 +80,7 @@ One checkbox is one PR of at most 400 changed lines. A deep clean follows every 
 - [x] 8-bit weights: the programs open the model first, because its bits decide which kernels it can use.
 - [x] 8-bit weights: file format, loader and converter.
 - [x] 8-bit weights: a fast kernel, bit for bit the same as the plain one.
-- [ ] Record the 8-bit weights at 1, 2, 3, 4, 6, 8 and 10 threads, measured on `main`.
+- [x] Record the 8-bit weights at 1, 2, 3, 4, 6, 8 and 10 threads, measured on `main`.
 - [ ] 4-bit weights: the same.
 
 **M4: publish**

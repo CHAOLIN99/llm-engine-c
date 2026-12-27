@@ -1,8 +1,8 @@
 # llm-engine-c
 
-**A language model engine written from scratch in C, made faster one measured step at a time.** It will load a small open model, generate text, and report what each speed-up gained and what it cost, on a MacBook Air M4 with no fan.
+**A language model engine written from scratch in C, made faster one measured step at a time.** It loads a small open model and generates text on a MacBook Air M4 with no fan. This page reports what each speed-up gained and what it cost.
 
-> **Status: step 3 of 5.** With Accelerate and 3 threads it is 6 to 9 times as fast as the plain version when cold, and less when hot, with the same output. Smaller weights come next. The design and build order are in [PLAN.md](PLAN.md).
+> **Status: step 4 of 5.** With Accelerate and 3 threads it is 6 to 9 times as fast as the plain version when cold, and less when hot, with the same output. 8-bit weights make that another 2.1 to 3.4 times as fast (cold), with a quarter of the space and slightly worse predictions. 4-bit weights come next. The design and build order are in [PLAN.md](PLAN.md).
 
 ## Try it
 
@@ -43,7 +43,7 @@ Tokens per second when generating, cold: short runs with pauses in between. Medi
 | | 8 | 1,210 (1,208-1,214) | 196 (192-201) |
 | | 10 | 1,161 (810-1,176) | 167 (163-174) |
 
-| Every step so far | stories15M | stories110M |
+| Steps 1 to 3 | stories15M | stories110M |
 |---|---|---|
 | Weights | 61 MB | 438 MB |
 | Peak memory | 69 MB | 458 MB |
@@ -53,6 +53,34 @@ Tokens per second when generating, cold: short runs with pauses in between. Medi
 - Reading a prompt, cold: 1,417 and 220 tokens per second with 3 threads, 215 and 22.6 with the plain loops.
 - The loss is the average over the first 100 TinyStories validation stories; lower is better. It is for comparing steps of the same model. It does not say how good a model is, because both may have seen these stories in training.
 - Measured on 2026-12-26 at commit `3ccb0de` on a MacBook Air M4 (Mac16,12, 16 GB, macOS 27.3.1, Apple clang 21.0.0), on mains power. The thread counts ran in a random order. Every speed run is in [results/](results/), the earlier attempts too.
+
+### 8-bit weights
+
+Measured in a session of their own, with Accelerate again for comparison:
+
+| Weights | Threads | stories15M | stories110M |
+|---|---|---|---|
+| 32-bit, Accelerate | 3 | 1,284 (1,278-1,288) | 209 (208-209) |
+| 8-bit, our own NEON code | 1 | 3,603 (3,561-3,624) | 448 (447-449) |
+| | 2 | 4,424 (4,397-4,468) | 452 (449-453) |
+| | 3 (the default) | 4,334 (4,300-4,366) | 446 (433-447) |
+| | 4 | 4,462 (4,357-4,472) | 445 (435-445) |
+| | 6 | 3,616 (3,472-3,644) | 449 (448-456) |
+| | 8 | 3,471 (3,367-3,553) | 412 (399-420) |
+| | 10 | 2,428 (2,074-2,826) | 375 (364-378) |
+
+| 3 threads | stories15M, 32-bit | 8-bit | stories110M, 32-bit | 8-bit |
+|---|---|---|---|---|
+| Weights | 61 MB | 15 MB | 438 MB | 110 MB |
+| Peak memory | 69 MB | 23 MB | 458 MB | 130 MB |
+| Loss per token | 0.8592 | 0.8629 | 0.6067 | 0.6076 |
+
+- **3.4 times as fast on stories15M and 2.1 times on stories110M, for 0.4% and 0.1% more loss.** The fourth digit of an 8-bit loss is not exact: in 12 test runs, tiny random changes to the values moved it by up to 0.0005.
+- **More threads do not help stories110M.** One core alone already reads the weights from memory almost as fast as the four fast cores together can ([#28](https://github.com/CHAOLIN99/llm-engine-c/pull/28)). The weights of stories15M are small enough for the caches, and there a second thread helps. 3 and 4 threads add little when generating, but do read a prompt faster.
+- Reading a prompt with 3 threads: 7,240 and 497 tokens per second, against 1,402 and 220 with 32-bit weights.
+- Measured on 2026-12-26 at commit `8c074b0` on the same Mac, cold, on mains power with a full battery, thread counts in a random order. Not measured hot yet.
+
+### Hot
 
 **Hot, Accelerate slows down a lot, and how much is not settled.** After 10 minutes of non-stop work, two attempts disagree, also on whether 3 threads still beat 1:
 
@@ -69,8 +97,11 @@ In the first attempt the charger was unplugged for part of the time. In the seco
 python3 tools/bench.py --kernel plain --threads 1 models/stories15M.bin models/stories110M.bin        # cold, about 5 minutes
 python3 tools/bench.py --kernel accelerate --threads 3 models/stories15M.bin models/stories110M.bin   # the same for the other rows
 python3 tools/bench.py --hot --kernel accelerate --threads 3 models/stories15M.bin models/stories110M.bin   # hot, about 22 minutes
+make build/convert
+./build/convert models/stories15M.bin models/stories15M.q8      # the same for stories110M
+python3 tools/bench.py --kernel neon --threads 3 models/stories15M.q8 models/stories110M.q8           # cold, about 2 minutes
 make build/loss
-./build/loss models/stories15M.bin models/tokenizer.bin models/TinyStories-valid.txt 100 accelerate 3  # quality loss
+./build/loss models/stories15M.bin models/tokenizer.bin models/TinyStories-valid.txt 100 accelerate 3  # quality loss; neon for 8-bit
 ```
 
 ## Why another one
