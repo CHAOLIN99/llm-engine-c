@@ -168,6 +168,7 @@ static void test_small_files(void) {
     expect_small_error(15, 1, "cannot read");
     expect_small_error(3, 0, "out of range");
     expect_small_error(7, 3, "head counts");
+    expect_small_error(3, (1 << 17) + 4, "too long");
     expect_small_error(4, (1 << 17) + 1, "too long");
     expect_small_error(4, 1 << 17, "file size");
     expect_small_error(8, 21, "file size");
@@ -183,6 +184,12 @@ static void test_converter_refuses(void) {
     EXPECT(!model_open(&m, SMALL)); // still there and whole
     model_close(&m);
     EXPECT(system("./build/convert-sanitized build/test_model.q8 build/twice.q8 2>&1 | grep -q already") == 0);
+    const int longest = 1 << 17;
+    write_model((const int32_t[]){2, longest + 1, 1, 1, 1, 1, 1}, 26 + 6 * (longest + 1));
+    EXPECT(remove(SMALL) == 0);
+    EXPECT(system("./build/convert-sanitized build/test_model.bin build/test_model.q8 2>&1 | grep -q long") == 0);
+    write_model((const int32_t[]){2, longest, 1, 1, 1, 1, 1}, 26 + 6 * longest);
+    convert(TEMP);
     const float nan = NAN;
     FILE *file = fopen(TEMP, "r+b");
     EXPECT(file && fseek(file, 28, SEEK_SET) == 0 && fwrite(&nan, 4, 1, file) == 1 && fclose(file) == 0);

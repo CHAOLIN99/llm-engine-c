@@ -44,7 +44,7 @@ sh scripts/deep-clean-due.sh   # merged PRs since the last deep clean
 - `-Ofast` and `-ffast-math` made llama2.c 5 times faster here, but they change results. Never use them in the reference build.
 - With 8-bit weights a float difference of 1e-7 can flip a rounding, which flips thousands more: two correct builds differ by about 0.001 in loss. Compare with PyTorch on a few tokens only.
 - Measure on a quiet Mac: other builds or agents running at the same time spoil the numbers. Commit first, or the result is marked `-dirty`.
-- This Mac has 4 fast and 6 efficient cores, so 10 equal shares wait for the slowest core. With large models, memory is the limit. Our own code reads at most 73 GB/s on the 4 fast cores together, about what 1 reads alone; Accelerate reaches 110 with 2 threads.
+- This Mac has 4 fast and 6 efficient cores, so 10 equal shares wait for the slowest core. With large models, memory is the limit. On the 4 fast cores together our NEON loops read about 73 GB/s, hardly more than 1 core alone; Accelerate read 80 to 114 with 2 threads (#28 has the details).
 - stories260K is too small for `team.c` to share its work, so only `test_team` and `make test-15m` test the threads.
 - With no fan, the GPU lost about 40% of its speed within 4 minutes. One thread of plain loops lost only 3 to 4% after 10 minutes (`results/`). Accelerate lost 9 to 29% in one attempt and 20 to 46% in another. Measure hot only on mains power with a full battery.
 

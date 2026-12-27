@@ -49,15 +49,17 @@ static void check_kernel(const char *name, bool plain) {
 }
 
 // Every row must come out as the plain kernel gives it, whoever multiplied it.
-static void check(int threads, int others) {
+static void check(int bits, int threads, int others) {
     static float w[ROWS * COLS];
     static int8_t bytes[ROWS * COLS];
     static float scales[ROWS];
-    const struct matrix kinds[] = {{.floats = w}, {.bytes = bytes, .scales = scales}};
+    const struct matrix weights = bits == 32 ? (struct matrix){.floats = w}
+                                             : (struct matrix){.bytes = bytes, .scales = scales};
     float x[COLS];
     int8_t x_bytes[COLS];
     float x_scale;
-    const struct matrix inputs[] = {{.floats = x}, {.bytes = x_bytes, .scales = &x_scale}};
+    const struct matrix input = bits == 32 ? (struct matrix){.floats = x}
+                                           : (struct matrix){.bytes = x_bytes, .scales = &x_scale};
     float want[ROWS];
     float got[ROWS + 1];
     for (int i = 0; i < ROWS * COLS; i++) {
@@ -66,7 +68,8 @@ static void check(int threads, int others) {
     for (int r = 0; r < ROWS; r++) {
         round_row(bytes + r * COLS, &scales[r], w + r * COLS, COLS);
     }
-    struct team *team = team_open("plain", 32, threads);
+    // Bytes go through neon, whose results are the same as the plain ones.
+    struct team *team = team_open(bits == 32 ? "plain" : "neon", bits, threads);
     EXPECT(team && reaches(others + threads));
     for (int job = 0; job < 300; job++) {
         const int rows = 1 + rand() % ROWS;
@@ -74,8 +77,6 @@ static void check(int threads, int others) {
             x[c] = (float)(rand() % 200 - 100);
         }
         round_row(x_bytes, &x_scale, x, COLS);
-        const struct matrix weights = kinds[job % 2];
-        const struct matrix input = inputs[job % 2];
         matvec_plain(want, weights, input, rows, COLS);
         got[rows] = -1;
         team_multiply(team, got, weights, input, rows, COLS);
@@ -96,10 +97,12 @@ int main(void) {
     check_kernel("accelerate", false);
     usleep(50000); // until those threads are gone; the thread sanitizer keeps one of its own
     const int others = running_threads() - 1;
-    check(1, others);
-    check(2, others);
-    check(5, others);
-    check(16, others); // more than the cores
+    for (int bits = 32; bits >= 8; bits -= 24) {
+        check(bits, 1, others);
+        check(bits, 2, others);
+        check(bits, 5, others);
+        check(bits, 16, others); // more than the cores
+    }
     puts("team ok");
     return 0;
 }

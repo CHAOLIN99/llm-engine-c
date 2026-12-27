@@ -4,8 +4,7 @@
 #include <stdint.h>
 
 // Values stored row by row: floats, or whole numbers from -127 to 127 with one scale per row.
-// A broken model file can hold -128 too. model_open refuses rows of bytes so long that a sum of products
-// would not fit in 32 bits.
+// A broken model file can hold -128 too. model_open refuses rows of bytes longer than MODEL_LONGEST_ROW.
 struct matrix {
     const float *floats; // NULL when the values are bytes
     const int8_t *bytes;

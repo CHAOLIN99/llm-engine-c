@@ -55,7 +55,7 @@ static const char *read_header(struct model *m, bool *separate_output) {
         return "a model file of a kind this version cannot read";
     }
     const char *error = read_fields(m, header + 3);
-    if (!error && (m->dim > MAX_FIELD / 2 || m->hidden > MAX_FIELD / 2)) {
+    if (!error && (m->dim > MODEL_LONGEST_ROW || m->hidden > MODEL_LONGEST_ROW)) {
         return "its rows are too long for 8-bit weights: their sums would not fit in 32 bits";
     }
     return error;
