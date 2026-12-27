@@ -116,51 +116,85 @@ static float unpacked(const uint8_t *packed, const float *scales, int cols, int 
     return (float)(level * packed[c / 32]) * scales[0] + (float)((const int8_t *)packed)[groups + c / 32] * scales[1];
 }
 
-static void test_packing(void) {
-    enum { COLS = 40 }; // a whole group and a part of one
+enum { PACKED = 40 }; // a whole group and a part of one
+
+static void test_even_levels(void) {
     uint8_t packed[2 * 18];
     float scales[2];
-    float row[COLS];
-    EXPECT(packed_size(32) == 18 && packed_size(COLS) == sizeof packed);
-
+    float row[PACKED];
+    EXPECT(packed_size(32) == 18 && packed_size(PACKED) == sizeof packed);
     // 16 even levels fit exactly, below and above zero. The rest of the last group is zeros.
     for (int low = -20; low <= 20; low += 40) {
-        for (int c = 0; c < COLS; c++) {
-            row[c] = (float)(c < 32 ? c * 7 % 16 + low : c % 2 * 15);
+        for (int c = 0; c < PACKED; c++) {
+            row[c] = (float)(c < 32 ? c * 7 % 16 + low : (c + 1) % 2 * 15);
         }
-        pack_row(packed, scales, row, COLS);
+        pack_row(packed, scales, row, PACKED);
         for (int c = 0; c < 64; c++) {
-            EXPECT(fabsf(unpacked(packed, scales, COLS, c) - (c < COLS ? row[c] : 0)) < 1e-5f);
+            EXPECT(fabsf(unpacked(packed, scales, PACKED, c) - (c < PACKED ? row[c] : 0)) < 1e-5f);
         }
     }
+}
 
-    // One far value: fitting must beat 16 levels over the full range, and stay near every value.
-    float error = 0;
-    float full_range = 0;
-    for (int c = 0; c < COLS; c++) {
+// Packs a row of random values with one far from the others. Adds up the squared errors of its first
+// group, and what 16 levels over the full range would give.
+static void check_random_row(float *error, float *full_range) {
+    uint8_t packed[2 * 18];
+    const int8_t *lows = (const int8_t *)packed + 2;
+    float scales[2];
+    float row[PACKED];
+    for (int c = 0; c < PACKED; c++) {
         row[c] = c == 3 ? 3.0f : (float)rand() / (float)RAND_MAX - 0.5f;
     }
-    pack_row(packed, scales, row, COLS);
+    pack_row(packed, scales, row, PACKED);
     for (int c = 0; c < 32; c++) {
         const float step = 3.5f / 15;
         const float simple = roundf((row[c] + 0.5f) / step) * step - 0.5f;
-        error += powf(unpacked(packed, scales, COLS, c) - row[c], 2);
-        full_range += powf(simple - row[c], 2);
+        *error += powf(unpacked(packed, scales, PACKED, c) - row[c], 2);
+        *full_range += powf(simple - row[c], 2);
     }
-    printf("packing: squared error %g, over the full range %g\n", (double)error, (double)full_range);
-    EXPECT(error < 0.9f * full_range);
+    // The scales use all 8 bits, and each level is the best one for the rounded step and low.
+    EXPECT(packed[0] == 255 && (lows[0] == -127 || lows[1] == -127));
+    for (int c = 0; c < PACKED; c++) {
+        const float step = (float)packed[c / 32] * scales[0];
+        const float low = (float)lows[c / 32] * scales[1];
+        const float inside = fminf(fmaxf(row[c], low), low + 15 * step);
+        EXPECT(fabsf(unpacked(packed, scales, PACKED, c) - inside) <= 0.5001f * step);
+    }
+}
 
+static void test_fitting(void) {
+    float error = 0;
+    float full_range = 0;
+    for (int i = 0; i < 200; i++) {
+        check_random_row(&error, &full_range);
+    }
+    printf("packing: %g of the squared error over the full range\n", (double)(error / full_range));
+    EXPECT(error < 0.86f * full_range);
+}
+
+static void test_odd_rows(void) {
+    uint8_t packed[2 * 18];
+    float scales[2];
+    float row[PACKED] = {0};
+    pack_row(packed, scales, row, PACKED);
+    EXPECT(scales[0] == 0 && scales[1] == 0 && unpacked(packed, scales, PACKED, 0) == 0);
     row[39] = INFINITY;
-    pack_row(packed, scales, row, COLS);
+    pack_row(packed, scales, row, PACKED);
     EXPECT(isnan(scales[0]) && isnan(scales[1]));
-    memset(row, 0, sizeof row);
-    pack_row(packed, scales, row, COLS);
-    EXPECT(scales[0] == 0 && scales[1] == 0 && unpacked(packed, scales, COLS, 0) == 0);
+    row[38] = 3e38f;
+    row[39] = -3e38f; // their distance is not finite
+    pack_row(packed, scales, row, PACKED);
+    EXPECT(isnan(scales[0]) && isnan(scales[1]));
+    for (int c = 0; c < PACKED; c++) {
+        row[c] = (float)(c % 16 + 16) * 5e-43f; // scales too small to divide by exactly
+    }
+    pack_row(packed, scales, row, PACKED);
+    EXPECT(packed[0] == 0 && packed[2] == 0);
 }
 
 // Compares with the unpacked weights, multiplied one by one.
 static void test_packed_matvec(void) {
-    enum { ROWS = 5, COLS = 83 };
+    enum { ROWS = 5, COLS = 65 };
     uint8_t packed[ROWS * 54];
     float scales[ROWS * 2];
     int8_t x[COLS];
@@ -187,6 +221,18 @@ static void test_packed_matvec(void) {
         }
         EXPECT(fabs((double)out[r] - sum) <= 1e-6 * size);
     }
+
+    enum { WIDE = 140000, GROUPS = WIDE / 32 }; // both sums are too large for 32 bits
+    static uint8_t largest[GROUPS * 18];
+    static int8_t x_wide[WIDE];
+    memset(largest, 0xff, sizeof largest); // steps of 255, levels of 15
+    memset(largest + GROUPS, 127, GROUPS); // lows
+    memset(x_wide, 127, sizeof x_wide);
+    const struct matrix input = {.bytes = x_wide, .scales = (const float[]){1}};
+    matvec_plain(out, (struct matrix){.packed = largest, .scales = (const float[]){1, 0}}, input, 1, WIDE);
+    EXPECT(out[0] == (float)(15L * 255 * 127 * WIDE));
+    matvec_plain(out, (struct matrix){.packed = largest, .scales = (const float[]){0, 1}}, input, 1, WIDE);
+    EXPECT(out[0] == (float)(127L * 127 * WIDE));
 }
 
 int main(void) {
@@ -214,7 +260,9 @@ int main(void) {
 
     test_rounding();
     test_bytes();
-    test_packing();
+    test_even_levels();
+    test_fitting();
+    test_odd_rows();
     test_packed_matvec();
     EXPECT(matvec_named("plain", 32) == matvec_plain);
     EXPECT(matvec_named("accelerate", 32) != matvec_plain);

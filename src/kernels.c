@@ -82,17 +82,20 @@ void pack_row(uint8_t *packed, float *scales, const float *row, int cols) {
     float low;
     memset(packed, 0, (size_t)packed_size(cols));
     scales[0] = scales[1] = 0.0f;
+    bool finite = true;
     for (int c = 0; c < cols; c++) {
-        if (!isfinite(row[c])) {
-            scales[0] = scales[1] = NAN;
-            return;
-        }
+        finite = finite && isfinite(row[c]);
     }
     for (int g = 0; g < groups; g++) {
         read_group(values, row, cols, g);
         fit_levels(&step, &low, values);
         scales[0] = fmaxf(scales[0], step / 255.0f);
         scales[1] = fmaxf(scales[1], fabsf(low) / 127.0f);
+        finite = finite && isfinite(step) && isfinite(low); // the range of huge values can overflow
+    }
+    if (!finite) {
+        scales[0] = scales[1] = NAN;
+        return;
     }
     for (int g = 0; g < groups; g++) {
         read_group(values, row, cols, g);

@@ -26,7 +26,8 @@ struct matrix matrix_from(struct matrix m, long rows, int cols);
 // Rounds one row to bytes. The scale is NaN when a value is not finite, so that errors stay visible.
 void round_row(int8_t *bytes, float *scale, const float *row, int cols);
 
-// Packs one row into packed_size(cols) bytes and two scales. The scales are NaN when a value is not finite.
+// Packs one row into packed_size(cols) bytes and two scales. The scales are NaN when a value is not
+// finite or too large to pack.
 void pack_row(uint8_t *packed, float *scales, const float *row, int cols);
 
 // out[rows] = w[rows][cols] * x[cols]. x is a matrix of one row, floats for floats and otherwise bytes.
