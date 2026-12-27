@@ -90,18 +90,18 @@ int main(void) {
     // Sizes around the groups of 4, 8 and 16 that fast kernels work in, then two from stories15M.
     for (int rows = 1; rows <= 18; rows++) {
         for (int cols = 1; cols <= 18; cols++) {
-            compare(matvec_named("accelerate"), rows, cols);
+            compare(matvec_named("accelerate", 32), rows, cols);
         }
     }
-    compare(matvec_named("accelerate"), 768, 288);
-    compare(matvec_named("accelerate"), 32000, 288);
+    compare(matvec_named("accelerate", 32), 768, 288);
+    compare(matvec_named("accelerate", 32), 32000, 288);
 
     test_rounding();
     test_bytes();
-    EXPECT(matvec_named("plain") == matvec_plain);
-    EXPECT(matvec_named("accelerate") != matvec_plain);
+    EXPECT(matvec_named("plain", 32) == matvec_plain);
+    EXPECT(matvec_named("accelerate", 32) != matvec_plain);
     EXPECT(BLASGetThreading() == BLAS_THREADING_SINGLE_THREADED);
-    EXPECT(!matvec_named("fast"));
+    EXPECT(!matvec_named("fast", 32) && !matvec_named("accelerate", 8));
     puts("kernels ok");
     return 0;
 }

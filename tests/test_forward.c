@@ -11,7 +11,7 @@ static const float TOLERANCE = 1e-4f;
 // The logits file comes from tools/reference.py, which describes the format.
 static void check(const struct model *m, const struct file *file, const char *kernel, int threads) {
     struct session s;
-    struct team *team = team_open(kernel, threads);
+    struct team *team = team_open(kernel, 32, threads);
     EXPECT(team && session_open(&s, m, team));
     const int32_t *header = file->bytes;
     const int positions = header[0];

@@ -15,6 +15,7 @@ enum {
 
 struct team {
     const char *kernel;
+    int bits;
     matvec *matvec;
     int threads;
     pthread_t *workers; // [threads - 1]
@@ -63,7 +64,7 @@ static void wait_for_job(struct team *t, unsigned done) {
 
 static void *worker(void *team) {
     struct team *t = team;
-    matvec_named(t->kernel); // Accelerate's thread limit is set for each thread
+    matvec_named(t->kernel, t->bits); // Accelerate's thread limit is set for each thread
     for (unsigned done = 0;; done++) {
         wait_for_job(t, done);
         if (t->closing) {
@@ -109,8 +110,8 @@ int team_threads(const char *text) {
     return *end == '\0' && threads >= 1 && threads <= 64 ? (int)threads : 0;
 }
 
-struct team *team_open(const char *kernel, int threads) {
-    matvec *matvec = threads > 0 ? matvec_named(kernel) : NULL;
+struct team *team_open(const char *kernel, int bits, int threads) {
+    matvec *matvec = threads > 0 ? matvec_named(kernel, bits) : NULL;
     struct team *t = calloc(1, sizeof *t);
     pthread_t *workers = calloc((size_t)threads, sizeof *workers);
     if (!matvec || !t || !workers) {
@@ -119,6 +120,7 @@ struct team *team_open(const char *kernel, int threads) {
         return NULL;
     }
     t->kernel = kernel;
+    t->bits = bits;
     t->matvec = matvec;
     t->workers = workers;
     pthread_mutex_init(&t->lock, NULL);

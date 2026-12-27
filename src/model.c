@@ -21,6 +21,7 @@ static const char *read_header(struct model *m, const int32_t *header, bool *sep
             return "not a model file: a header value is out of range";
         }
     }
+    m->bits = 32;
     m->dim = fields[0];
     m->hidden = fields[1];
     m->layers = fields[2];
