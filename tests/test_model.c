@@ -1,10 +1,13 @@
+#include <math.h>
 #include <stdint.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "expect.h"
 #include "model.h"
 
 static const char *const TEMP = "build/test_model.bin";
+static const char *const SMALL = "build/test_model.q8";
 
 // The weights are 0, 1, 2, ... so each value is its own position in the file.
 static void write_model(const int32_t header[7], int floats) {
@@ -82,10 +85,92 @@ static void test_bad_files(void) {
     expect_error((const int32_t[]){largest, largest, largest, 1, 1, -largest, largest}, 56, "file size");
 }
 
+static void convert(const char *path) {
+    char command[200];
+    snprintf(command, sizeof command, "rm -f %s && ./build/convert-sanitized %s %s", SMALL, path, SMALL);
+    EXPECT(system(command) == 0);
+}
+
+// Every weight must be within half a step of its scale.
+static void check_rounded(struct matrix got, struct matrix want, long rows, int cols) {
+    EXPECT(!got.floats && (uintptr_t)got.scales % 64 == 0 && (uintptr_t)got.bytes % 64 == 0);
+    for (long i = 0; i < rows * cols; i++) {
+        const float scale = got.scales[i / cols];
+        EXPECT(fabsf((float)got.bytes[i] * scale - want.floats[i]) <= 0.50001f * scale);
+    }
+}
+
+static void test_convert(const char *path) {
+    struct model m;
+    struct model w;
+    convert(path);
+    EXPECT(!model_open(&m, SMALL) && !model_open(&w, path));
+    EXPECT(m.bits == 8 && w.bits == 32);
+    EXPECT(m.dim == w.dim && m.hidden == w.hidden && m.layers == w.layers && m.heads == w.heads);
+    EXPECT(m.kv_heads == w.kv_heads && m.vocab == w.vocab && m.context == w.context);
+    const long layers = m.layers;
+    const long shared = layers * (m.dim / m.heads * m.kv_heads);
+    const size_t norm = (size_t)m.dim * sizeof(float);
+    EXPECT(memcmp(m.attention_norm, w.attention_norm, (size_t)layers * norm) == 0);
+    EXPECT(memcmp(m.hidden_norm, w.hidden_norm, (size_t)layers * norm) == 0);
+    EXPECT(memcmp(m.final_norm, w.final_norm, norm) == 0);
+    check_rounded(m.embedding, w.embedding, m.vocab, m.dim);
+    check_rounded(m.query, w.query, layers * m.dim, m.dim);
+    check_rounded(m.key, w.key, shared, m.dim);
+    check_rounded(m.value, w.value, shared, m.dim);
+    check_rounded(m.attention_out, w.attention_out, layers * m.dim, m.dim);
+    check_rounded(m.gate, w.gate, layers * m.hidden, m.dim);
+    check_rounded(m.down, w.down, layers * m.dim, m.hidden);
+    check_rounded(m.up, w.up, layers * m.hidden, m.dim);
+    check_rounded(m.output, w.output, m.vocab, m.dim);
+    EXPECT((m.output.bytes == m.embedding.bytes) == (w.output.floats == w.embedding.floats));
+    model_close(&m);
+    model_close(&w);
+}
+
+// Changes one number of the header, or with -1 cuts off the last byte.
+static void expect_small_error(int field, int32_t value, const char *part) {
+    struct model m;
+    convert(TEMP);
+    FILE *file = fopen(SMALL, "r+b");
+    EXPECT(file);
+    if (field < 0) {
+        EXPECT(fseek(file, -1, SEEK_END) == 0 && ftruncate(fileno(file), ftell(file)) == 0);
+    } else {
+        EXPECT(fseek(file, field * 4L, SEEK_SET) == 0 && fwrite(&value, 4, 1, file) == 1);
+    }
+    EXPECT(fclose(file) == 0);
+    const char *error = model_open(&m, SMALL);
+    EXPECT(error && strstr(error, part));
+}
+
+static void test_small_files(void) {
+    test_convert("tests/fixtures/stories260K.bin");
+    // Every number differs from the others where it can, and the output is separate.
+    write_model((const int32_t[]){4, 3, 2, 2, 1, -5, 7}, 20 + 8 + 32 + 16 + 16 + 32 + 8 + 3 * 24 + 4 + 14 + 20);
+    test_convert(TEMP);
+    expect_small_error(1, 2, "cannot read");
+    expect_small_error(2, 4, "cannot read");
+    expect_small_error(10, 2, "cannot read");
+    expect_small_error(3, 0, "out of range");
+    expect_small_error(7, 3, "head counts");
+    expect_small_error(8, 21, "file size");
+    expect_small_error(-1, 0, "file size");
+    EXPECT(system("./build/convert-sanitized build/test_model.bin build/test_model.q8 2>/dev/null") != 0); // it exists
+    convert(TEMP);
+    EXPECT(system("./build/convert-sanitized build/test_model.q8 build/twice.q8 2>&1 | grep -q already") == 0);
+    const float nan = NAN;
+    FILE *file = fopen(TEMP, "r+b");
+    EXPECT(file && fseek(file, 28, SEEK_SET) == 0 && fwrite(&nan, 4, 1, file) == 1 && fclose(file) == 0);
+    EXPECT(remove(SMALL) == 0);
+    EXPECT(system("./build/convert-sanitized build/test_model.bin build/test_model.q8 2>/dev/null") != 0);
+}
+
 int main(void) {
     test_real_model();
     test_separate_output();
     test_bad_files();
+    test_small_files();
     puts("model ok");
     return 0;
 }

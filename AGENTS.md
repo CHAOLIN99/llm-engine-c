@@ -19,6 +19,7 @@ sh scripts/get-models.sh       # models, tokenizers and stories into models/, ab
 uv run tools/reference.py models/stories15M.pt models/stories15M.logits   # what the engine must match
 make test-15m                  # the forward pass on stories15M; needs the two commands above once
 python3 tools/bench.py models/stories15M.bin   # speed and memory, saved in results/; --hot takes over 10 minutes per model
+make build/convert && ./build/convert models/stories15M.bin models/stories15M.q8   # 8-bit weights
 make build/loss && ./build/loss models/stories15M.bin models/tokenizer.bin models/TinyStories-valid.txt 100 accelerate 3   # quality loss
 sh scripts/pr-size.sh          # changed lines against origin/main, limit 400
 sh scripts/deep-clean-due.sh   # merged PRs since the last deep clean
@@ -41,7 +42,7 @@ sh scripts/deep-clean-due.sh   # merged PRs since the last deep clean
 - Accelerate needs `-DACCELERATE_NEW_LAPACK`; without it `cblas_sgemv` is deprecated and `-Werror` fails.
 - Accelerate may start its own threads; `BLASSetThreading` (macOS 15+) forbids it, only for the thread that calls it. On this Mac `cblas_sgemv` kept to one core even when allowed more, up to 32,000 x 4,096.
 - `-Ofast` and `-ffast-math` made llama2.c 5 times faster here, but they change results. Never use them in the reference build.
-- `ru_maxrss` is in bytes on macOS and in kilobytes on Linux.
+- With 8-bit weights a float difference of 1e-7 can flip a rounding, which flips thousands more: two correct builds differ by about 0.001 in loss. Compare with PyTorch on a few tokens only.
 - Measure on a quiet Mac: other builds or agents running at the same time spoil the numbers. Commit first, or the result is marked `-dirty`.
 - This Mac has 4 fast and 6 efficient cores, so 10 equal shares wait for the slowest core. With Accelerate, memory is the limit: 2 threads read about 1.5 times what 1 does, and more add little.
 - stories260K is too small for `team.c` to share its work, so only `test_team` and `make test-15m` test the threads.

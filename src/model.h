@@ -6,7 +6,7 @@
 
 // Weights point into the memory-mapped file. Per-layer weights hold all layers back to back.
 struct model {
-    int bits; // of each weight in a matrix
+    int bits; // of each weight in a matrix: 32 or 8
     int dim, hidden, layers, heads, kv_heads, vocab, context;
 
     struct matrix embedding;      // [vocab][dim]
@@ -24,6 +24,13 @@ struct model {
 
     struct file file;
 };
+
+// Reads two kinds of file. The llama2.c kind: 7 int32, then 32-bit floats. Ours, written by
+// tools/convert.c: MODEL_HEADER int32, the three norms as floats, then the matrices in the order above,
+// each as its scales and then its bytes. In ours, every part starts at a multiple of 64 bytes, and the
+// header holds MODEL_MAGIC, version 1, the bits, the 7 numbers above in this order: dim, hidden, layers,
+// heads, kv_heads, vocab, context; then 1 if there is a separate output matrix, and zeros.
+enum { MODEL_MAGIC = 0x434d4c4c, MODEL_HEADER = 16 }; // "LLMC" in the file
 
 // Returns NULL, or what is wrong with the file. Close the model only after success.
 const char *model_open(struct model *m, const char *path);
