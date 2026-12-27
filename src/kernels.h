@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 // Values stored row by row: floats, or whole numbers from -127 to 127 with one scale per row.
+// A broken model file can hold -128 too: a kernel may give nonsense for it, but must stay in bounds.
 struct matrix {
     const float *floats; // NULL when the values are bytes
     const int8_t *bytes;
