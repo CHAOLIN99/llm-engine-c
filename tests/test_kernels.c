@@ -178,6 +178,10 @@ static void test_odd_rows(void) {
     float row[PACKED] = {0};
     pack_row(packed, scales, row, PACKED);
     EXPECT(scales[0] == 0 && scales[1] == 0 && unpacked(packed, scales, PACKED, 0) == 0);
+    row[5] = NAN; // among zeros, where only the check of each value finds it
+    pack_row(packed, scales, row, PACKED);
+    EXPECT(isnan(scales[0]) && isnan(scales[1]));
+    row[5] = 0;
     row[39] = INFINITY;
     pack_row(packed, scales, row, PACKED);
     EXPECT(isnan(scales[0]) && isnan(scales[1]));

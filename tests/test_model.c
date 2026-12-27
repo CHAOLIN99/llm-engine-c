@@ -188,6 +188,13 @@ static void test_converter_refuses(void) {
     write_model((const int32_t[]){2, longest + 1, 1, 1, 1, 1, 1}, 26 + 6 * (longest + 1));
     EXPECT(remove(SMALL) == 0);
     EXPECT(system("./build/convert-sanitized build/test_model.bin build/test_model.q8 2>&1 | grep -q long") == 0);
+    // The same limit for dim. The file claims 137 GB but is one large hole, and the time limit stops a
+    // converter that starts to read it.
+    const long dim = longest + 2;
+    write_model((const int32_t[]){longest + 2, 1, 1, longest / 2 + 1, 1, 1, 1}, 0);
+    EXPECT(truncate(TEMP, 28 + 4 * (dim + 3 * dim + 2 * dim * dim + 2 * 2 * dim + 3 * dim + 2)) == 0);
+    EXPECT(system("ulimit -t 5; ./build/convert-sanitized build/test_model.bin build/test_model.q8 2>&1 | "
+                  "grep -q long") == 0);
     write_model((const int32_t[]){2, longest, 1, 1, 1, 1, 1}, 26 + 6 * longest);
     convert(TEMP);
     const float nan = NAN;
