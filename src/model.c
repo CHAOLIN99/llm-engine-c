@@ -49,7 +49,9 @@ static const char *read_header(struct model *m, bool *separate_output) {
     }
     m->bits = header[2];
     *separate_output = header[10] == 1;
-    if (header[1] != 1 || m->bits != 8 || (header[10] != 0 && header[10] != 1)) {
+    static const int32_t zeros[MODEL_HEADER - 11];
+    if (header[1] != 1 || m->bits != 8 || (header[10] != 0 && header[10] != 1) ||
+        memcmp(header + 11, zeros, sizeof zeros) != 0) {
         return "a model file of a kind this version cannot read";
     }
     return read_fields(m, header + 3);

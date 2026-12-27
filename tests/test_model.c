@@ -147,11 +147,12 @@ static void expect_small_error(int field, int32_t value, const char *part) {
 static void test_small_files(void) {
     test_convert("tests/fixtures/stories260K.bin");
     // Every number differs from the others where it can, and the output is separate.
-    write_model((const int32_t[]){4, 3, 2, 2, 1, -5, 7}, 20 + 8 + 32 + 16 + 16 + 32 + 8 + 3 * 24 + 4 + 14 + 20);
+    write_model((const int32_t[]){4, 6, 2, 2, 1, -5, 7}, 20 + 8 + 32 + 16 + 16 + 32 + 8 + 3 * 48 + 4 + 14 + 20);
     test_convert(TEMP);
     expect_small_error(1, 2, "cannot read");
     expect_small_error(2, 4, "cannot read");
     expect_small_error(10, 2, "cannot read");
+    expect_small_error(15, 1, "cannot read");
     expect_small_error(3, 0, "out of range");
     expect_small_error(7, 3, "head counts");
     expect_small_error(8, 21, "file size");
@@ -163,7 +164,12 @@ static void test_small_files(void) {
     FILE *file = fopen(TEMP, "r+b");
     EXPECT(file && fseek(file, 28, SEEK_SET) == 0 && fwrite(&nan, 4, 1, file) == 1 && fclose(file) == 0);
     EXPECT(remove(SMALL) == 0);
-    EXPECT(system("./build/convert-sanitized build/test_model.bin build/test_model.q8 2>/dev/null") != 0);
+    EXPECT(system("./build/convert-sanitized build/test_model.bin build/test_model.q8 2>&1 | grep -q finite") == 0);
+    EXPECT(access(SMALL, F_OK) != 0);
+    // A full disk, imitated with a limit on the file size.
+    EXPECT(system("trap '' XFSZ; ulimit -f 100; ./build/convert-sanitized tests/fixtures/stories260K.bin "
+                  "build/test_model.q8 2>&1 | grep -q 'all of it'") == 0);
+    EXPECT(access(SMALL, F_OK) != 0);
 }
 
 int main(void) {

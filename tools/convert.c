@@ -6,7 +6,12 @@
 
 #include "model.h"
 
+static const char *unfinished; // the new file, once it exists
+
 static void fail(const char *path, const char *error) {
+    if (unfinished) {
+        remove(unfinished);
+    }
     fprintf(stderr, "convert: %s: %s\n", path, error);
     exit(1);
 }
@@ -50,6 +55,7 @@ int main(int argc, char **argv) {
     if (!out) {
         fail(argv[2], "cannot create it, or it already exists");
     }
+    unfinished = argv[2];
     const bool separate = m.output.floats != m.embedding.floats;
     const int32_t header[MODEL_HEADER] = {MODEL_MAGIC, 1,         8,       m.dim,     m.hidden, m.layers,
                                           m.heads,     m.kv_heads, m.vocab, m.context, separate};
