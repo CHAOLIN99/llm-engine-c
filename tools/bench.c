@@ -38,7 +38,7 @@ static double generate(struct session *s) {
 
 int main(int argc, char **argv) {
     if (argc != 5) {
-        fputs("usage: bench model.bin seconds-to-heat-up-first plain|accelerate threads\n", stderr);
+        fputs("usage: bench model.bin seconds-to-heat-up-first plain|accelerate|neon threads\n", stderr);
         return 2;
     }
     struct model m;

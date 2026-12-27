@@ -54,7 +54,11 @@ static const char *read_header(struct model *m, bool *separate_output) {
         memcmp(header + 11, zeros, sizeof zeros) != 0) {
         return "a model file of a kind this version cannot read";
     }
-    return read_fields(m, header + 3);
+    const char *error = read_fields(m, header + 3);
+    if (!error && (m->dim > MODEL_LONGEST_ROW || m->hidden > MODEL_LONGEST_ROW)) {
+        return "its rows are too long for 8-bit weights: their sums would not fit in 32 bits";
+    }
+    return error;
 }
 
 // Returns the size of the file. With `place`, also points the parts into it.

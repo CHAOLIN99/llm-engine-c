@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 // Values stored row by row: floats, or whole numbers from -127 to 127 with one scale per row.
-// A broken model file can hold -128 too: a kernel may give nonsense for it, but must stay in bounds.
+// A broken model file can hold -128 too. model_open refuses rows of bytes longer than MODEL_LONGEST_ROW.
 struct matrix {
     const float *floats; // NULL when the values are bytes
     const int8_t *bytes;
@@ -20,10 +20,10 @@ void round_row(int8_t *bytes, float *scale, const float *row, int cols);
 // out[rows] = w[rows][cols] * x[cols]. x is a matrix of one row, of the same kind as w.
 typedef void matvec(float *out, struct matrix w, struct matrix x, int rows, int cols);
 
-matvec matvec_plain; // the reference for every other one, and the only one for bytes
+matvec matvec_plain; // the reference for every other one
 
-// Returns the matvec called "plain" or "accelerate", or NULL if there is none for weights of this many
-// bits. Call it on the thread that will use it.
+// Returns the matvec called "plain", "accelerate" (32 bits) or "neon" (8 bits), or NULL if there is none
+// for weights of this many bits. Call it on the thread that will use it.
 matvec *matvec_named(const char *name, int bits);
 
 // Turns scores into probabilities that add up to 1.

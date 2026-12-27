@@ -51,6 +51,9 @@ int main(int argc, char **argv) {
     if (error || m.bits != 32) {
         fail(argv[1], error ? error : "already has 8-bit weights");
     }
+    if (m.dim > MODEL_LONGEST_ROW || m.hidden > MODEL_LONGEST_ROW) {
+        fail(argv[1], "its rows are too long for 8-bit weights");
+    }
     FILE *out = fopen(argv[2], "wbx"); // x: never replace a file, least of all the one being read
     if (!out) {
         fail(argv[2], "cannot create it, or it already exists");
