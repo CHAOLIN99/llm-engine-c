@@ -1,10 +1,25 @@
 #ifndef KERNELS_H
 #define KERNELS_H
 
-// out[rows] = w[rows][cols] * x[cols], with w stored row by row.
-typedef void matvec(float *out, const float *w, const float *x, int rows, int cols);
+#include <stdint.h>
 
-matvec matvec_plain; // the reference for every other one
+// Values stored row by row: floats, or whole numbers from -127 to 127 with one scale per row.
+struct matrix {
+    const float *floats; // NULL when the values are bytes
+    const int8_t *bytes;
+    const float *scales; // for bytes: value = byte * scale of its row
+};
+
+// The same matrix without its first `rows` rows.
+struct matrix matrix_from(struct matrix m, long rows, int cols);
+
+// Rounds one row to bytes. The scale is NaN when a value is not finite, so that errors stay visible.
+void round_row(int8_t *bytes, float *scale, const float *row, int cols);
+
+// out[rows] = w[rows][cols] * x[cols]. x is a matrix of one row, of the same kind as w.
+typedef void matvec(float *out, struct matrix w, struct matrix x, int rows, int cols);
+
+matvec matvec_plain; // the reference for every other one, and the only one for bytes
 
 // Returns the matvec called "plain" or "accelerate", or NULL. Call it on the thread that will use it.
 matvec *matvec_named(const char *name);

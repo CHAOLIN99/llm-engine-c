@@ -1,6 +1,7 @@
 #include <Accelerate/Accelerate.h>
 #include <float.h>
 #include <math.h>
+#include <string.h>
 
 #include "expect.h"
 #include "kernels.h"
@@ -25,8 +26,10 @@ static void compare(matvec *fast, int rows, int cols) {
     for (int r = 0; r < rows; r++) {
         got[r] = NAN; // whatever was there must not matter
     }
-    matvec_plain(want, w, x, rows, cols);
-    fast(got, w, x, rows, cols);
+    const struct matrix weights = {.floats = w};
+    const struct matrix input = {.floats = x};
+    matvec_plain(want, weights, input, rows, cols);
+    fast(got, weights, input, rows, cols);
     for (int r = 0; r < rows; r++) {
         float size = 0;
         for (int c = 0; c < cols; c++) {
@@ -40,12 +43,48 @@ static void compare(matvec *fast, int rows, int cols) {
     free(got);
 }
 
+static void test_rounding(void) {
+    int8_t bytes[4];
+    float scale;
+    round_row(bytes, &scale, (const float[]){0.5f, -2.54f, 0.011f, 1}, 4);
+    EXPECT(fabsf(scale - 0.02f) < 1e-8f);
+    EXPECT(bytes[0] == 25 && bytes[1] == -127 && bytes[2] == 1 && bytes[3] == 50);
+    round_row(bytes, &scale, (const float[]){0, 0, 0, 0}, 4);
+    EXPECT(scale == 0 && bytes[0] == 0 && bytes[3] == 0);
+    round_row(bytes, &scale, (const float[]){1e-37f, 1e-37f, 0, 0}, 4); // the scale is too small to divide by exactly
+    EXPECT(scale > 0 && scale < FLT_MIN && bytes[0] == 0);
+    round_row(bytes, &scale, (const float[]){3e38f, 3e38f, 3e38f, -3e38f}, 4); // the sum is not finite, each value is
+    EXPECT(bytes[0] == 127 && bytes[3] == -127);
+    round_row(bytes, &scale, (const float[]){1, NAN, 0, 0}, 4);
+    EXPECT(isnan(scale));
+    round_row(bytes, &scale, (const float[]){1, 0, 0, -INFINITY}, 4);
+    EXPECT(isnan(scale));
+}
+
+static void test_bytes(void) {
+    const struct matrix w = {.bytes = (const int8_t[]){1, 2, 3, 4, 5, 6, 127, 127, -127},
+                             .scales = (const float[]){2, 0.5f, 1}};
+    const struct matrix x = {.bytes = (const int8_t[]){1, -2, 10}, .scales = (const float[]){4}};
+    float out[2];
+    matvec_plain(out, w, x, 2, 3);
+    EXPECT(out[0] == 27 * 2 * 4 && out[1] == 54 * 0.5f * 4);
+    matvec_plain(out, matrix_from(w, 2, 3), x, 1, 3);
+    EXPECT(out[0] == 127 * (1 - 2 - 10) * 4);
+
+    enum { WIDE = 140000 }; // the sum does not fit in 32 bits
+    static int8_t largest[WIDE];
+    memset(largest, 127, sizeof largest);
+    const struct matrix wide = {.bytes = largest, .scales = (const float[]){1}};
+    matvec_plain(out, wide, wide, 1, WIDE);
+    EXPECT(out[0] == (float)(127L * 127 * WIDE));
+}
+
 int main(void) {
     // Not square, so swapping rows and columns fails. Small whole numbers, so the sums are exact.
     const float w[] = {1, 2, 3, 4, 5, 6};
     const float x[] = {1, -2, 10};
     float out[2];
-    matvec_plain(out, w, x, 2, 3);
+    matvec_plain(out, (struct matrix){.floats = w}, (struct matrix){.floats = x}, 2, 3);
     EXPECT(out[0] == 27 && out[1] == 54);
 
     // Sizes around the groups of 4, 8 and 16 that fast kernels work in, then two from stories15M.
@@ -57,6 +96,8 @@ int main(void) {
     compare(matvec_named("accelerate"), 768, 288);
     compare(matvec_named("accelerate"), 32000, 288);
 
+    test_rounding();
+    test_bytes();
     EXPECT(matvec_named("plain") == matvec_plain);
     EXPECT(matvec_named("accelerate") != matvec_plain);
     EXPECT(BLASGetThreading() == BLAS_THREADING_SINGLE_THREADED);

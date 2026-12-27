@@ -40,8 +40,10 @@ static void check_kernel(const char *name, bool plain) {
     }
     struct team *team = team_open(name, 2);
     EXPECT(team);
-    matvec_plain(want, w, x, FEW, COLS);
-    team_multiply(team, got, w, x, FEW, COLS);
+    const struct matrix weights = {.floats = w};
+    const struct matrix input = {.floats = x};
+    matvec_plain(want, weights, input, FEW, COLS);
+    team_multiply(team, got, weights, input, FEW, COLS);
     EXPECT((memcmp(got, want, sizeof got) == 0) == plain);
     team_close(team);
 }
@@ -49,11 +51,20 @@ static void check_kernel(const char *name, bool plain) {
 // Every row must come out as the plain kernel gives it, whoever multiplied it.
 static void check(int threads, int others) {
     static float w[ROWS * COLS];
+    static int8_t bytes[ROWS * COLS];
+    static float scales[ROWS];
+    const struct matrix kinds[] = {{.floats = w}, {.bytes = bytes, .scales = scales}};
     float x[COLS];
+    int8_t x_bytes[COLS];
+    float x_scale;
+    const struct matrix inputs[] = {{.floats = x}, {.bytes = x_bytes, .scales = &x_scale}};
     float want[ROWS];
     float got[ROWS + 1];
     for (int i = 0; i < ROWS * COLS; i++) {
         w[i] = (float)(rand() % 200 - 100);
+    }
+    for (int r = 0; r < ROWS; r++) {
+        round_row(bytes + r * COLS, &scales[r], w + r * COLS, COLS);
     }
     struct team *team = team_open("plain", threads);
     EXPECT(team && reaches(others + threads));
@@ -62,9 +73,12 @@ static void check(int threads, int others) {
         for (int c = 0; c < COLS; c++) {
             x[c] = (float)(rand() % 200 - 100);
         }
-        matvec_plain(want, w, x, rows, COLS);
+        round_row(x_bytes, &x_scale, x, COLS);
+        const struct matrix weights = kinds[job % 2];
+        const struct matrix input = inputs[job % 2];
+        matvec_plain(want, weights, input, rows, COLS);
         got[rows] = -1;
-        team_multiply(team, got, w, x, rows, COLS);
+        team_multiply(team, got, weights, input, rows, COLS);
         EXPECT(memcmp(got, want, (size_t)rows * sizeof *got) == 0);
         EXPECT(got[rows] == -1);
         if (job % 100 == 0) {

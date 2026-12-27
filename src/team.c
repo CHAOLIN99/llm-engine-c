@@ -6,8 +6,6 @@
 #include <stdbool.h>
 #include <stdlib.h>
 
-#include "kernels.h"
-
 enum {
     // Fewer weights than this stay on one thread. Set by speed on stories15M: from 2^17 on, its layers
     // are no longer shared; below 2^16 nothing more is gained.
@@ -23,7 +21,7 @@ struct team {
 
     // The job. Written only while no worker is busy.
     float *out;
-    const float *w, *x;
+    struct matrix w, x;
     int rows, cols, share;
     bool closing;
 
@@ -43,7 +41,7 @@ static void work(struct team *t) {
             return;
         }
         const int left = t->rows - row;
-        t->matvec(t->out + row, t->w + (long)row * t->cols, t->x, left < t->share ? left : t->share, t->cols);
+        t->matvec(t->out + row, matrix_from(t->w, row, t->cols), t->x, left < t->share ? left : t->share, t->cols);
     }
 }
 
@@ -85,7 +83,7 @@ static void start_job(struct team *t) {
     }
 }
 
-void team_multiply(struct team *t, float *out, const float *w, const float *x, int rows, int cols) {
+void team_multiply(struct team *t, float *out, struct matrix w, struct matrix x, int rows, int cols) {
     if (t->threads == 1 || (long)rows * cols < SMALLEST_SHARED) {
         t->matvec(out, w, x, rows, cols);
         return;
