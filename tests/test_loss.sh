@@ -32,9 +32,11 @@ rm -f build/test_loss.q4
 ./build/convert-sanitized $MODEL build/test_loss.q4 4 || fail "cannot convert to 4 bits"
 matches 1 3 0.059439 build/test_loss.q4
 TEXT=tests/fixtures/loss.txt
-plain=$("$LOSS" $SMALL $TOKENIZER $TEXT 4 plain 1) || fail "exit status $? with plain"
-neon=$("$LOSS" $SMALL $TOKENIZER $TEXT 4 neon 3) || fail "exit status $? with neon"
-[ "$neon" = "$plain" ] || fail "neon gave $neon, plain gave $plain"
+for model in $SMALL build/test_loss.q4; do
+  plain=$("$LOSS" $model $TOKENIZER $TEXT 4 plain 1) || fail "exit status $? with plain"
+  neon=$("$LOSS" $model $TOKENIZER $TEXT 4 neon 3) || fail "exit status $? with neon"
+  [ "$neon" = "$plain" ] || fail "neon gave $neon, plain gave $plain on $model"
+done
 
 rejects() { # expected message, arguments...
   want=$1; shift
