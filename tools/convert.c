@@ -71,7 +71,7 @@ int main(int argc, char **argv) {
     if (error || m.bits != 32) {
         fail(argv[1], error ? error : "its weights are already smaller");
     }
-    if (m.dim > MODEL_LONGEST_ROW || m.hidden > MODEL_LONGEST_ROW) {
+    if (m.dim > LONGEST_ROW || m.hidden > LONGEST_ROW) {
         fail(argv[1], "its rows are too long for 8-bit or 4-bit weights");
     }
     FILE *out = fopen(argv[2], "wbx"); // x: never replace a file, least of all the one being read

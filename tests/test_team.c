@@ -52,9 +52,11 @@ static void check_kernel(const char *name, bool plain) {
 static void check(int bits, int threads, int others) {
     static float w[ROWS * COLS];
     static int8_t bytes[ROWS * COLS];
-    static float scales[ROWS];
-    const struct matrix weights = bits == 32 ? (struct matrix){.floats = w}
-                                             : (struct matrix){.bytes = bytes, .scales = scales};
+    static uint8_t packed[ROWS * COLS];
+    static float scales[2 * ROWS];
+    const struct matrix weights = bits == 32  ? (struct matrix){.floats = w}
+                                  : bits == 8 ? (struct matrix){.bytes = bytes, .scales = scales}
+                                              : (struct matrix){.packed = packed, .scales = scales};
     float x[COLS];
     int8_t x_bytes[COLS];
     float x_scale;
@@ -66,9 +68,13 @@ static void check(int bits, int threads, int others) {
         w[i] = (float)(rand() % 200 - 100);
     }
     for (int r = 0; r < ROWS; r++) {
-        round_row(bytes + r * COLS, &scales[r], w + r * COLS, COLS);
+        if (bits == 4) {
+            pack_row(packed + r * packed_size(COLS), scales + 2 * r, w + r * COLS, COLS);
+        } else {
+            round_row(bytes + r * COLS, &scales[r], w + r * COLS, COLS);
+        }
     }
-    // Bytes go through neon, whose results are the same as the plain ones.
+    // Smaller weights go through neon, whose results are the same as the plain ones.
     struct team *team = team_open(bits == 32 ? "plain" : "neon", bits, threads);
     EXPECT(team && reaches(others + threads));
     for (int job = 0; job < 300; job++) {
@@ -97,11 +103,12 @@ int main(void) {
     check_kernel("accelerate", false);
     usleep(50000); // until those threads are gone; the thread sanitizer keeps one of its own
     const int others = running_threads() - 1;
-    for (int bits = 32; bits >= 8; bits -= 24) {
-        check(bits, 1, others);
-        check(bits, 2, others);
-        check(bits, 5, others);
-        check(bits, 16, others); // more than the cores
+    static const int BITS[] = {32, 8, 4};
+    for (int i = 0; i < 3; i++) {
+        check(BITS[i], 1, others);
+        check(BITS[i], 2, others);
+        check(BITS[i], 5, others);
+        check(BITS[i], 16, others); // more than the cores
     }
     puts("team ok");
     return 0;

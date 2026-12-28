@@ -32,7 +32,6 @@ struct model {
 // order: dim, hidden, layers, heads, kv_heads, vocab, context; then 1 if there is a separate output matrix,
 // and zeros.
 enum { MODEL_MAGIC = 0x434d4c4c, MODEL_HEADER = 16 }; // "LLMC" in the file
-enum { MODEL_LONGEST_ROW = 1 << 17 }; // of our kind, so that a sum of products of bytes fits in 32 bits
 
 // Returns NULL, or what is wrong with the file. Close the model only after success.
 const char *model_open(struct model *m, const char *path);

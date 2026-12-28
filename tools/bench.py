@@ -2,7 +2,7 @@
 
 Usage: python3 tools/bench.py [--hot] [--kernel accelerate] [--threads 3] [--runs 5] [--pause 10] [--out FILE] model.bin...
 
-Models with 8-bit weights need --kernel neon, 4-bit ones --kernel plain.
+Models with 8-bit or 4-bit weights need --kernel neon.
 
 Cold: the models take turns in a new random order each round, with a pause before every run.
 Hot: each model first runs for 10 minutes, then is measured with no pauses.

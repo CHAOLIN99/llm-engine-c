@@ -9,7 +9,7 @@
 // are its first 16 values, the high halves the others. scales has two numbers per packed row.
 // value = (0 to 15) * step * scales[0] + low * scales[1]
 // A broken model file can hold -128 too. model_open refuses rows of bytes, and packed ones, longer than
-// MODEL_LONGEST_ROW.
+// LONGEST_ROW.
 struct matrix {
     const float *floats; // two of these three are NULL
     const int8_t *bytes;
@@ -17,6 +17,7 @@ struct matrix {
     const float *scales; // for bytes: value = byte * scale of its row
 };
 enum { GROUP = 32 };
+enum { LONGEST_ROW = 1 << 17 }; // so that a sum of products of bytes fits in 32 bits
 
 // The size of one packed row.
 int packed_size(int cols);
@@ -39,7 +40,7 @@ typedef void matvec(float *out, struct matrix w, struct matrix x, int rows, int 
 
 matvec matvec_plain; // the reference for every other one
 
-// Returns the matvec called "plain", "accelerate" (32 bits) or "neon" (8 bits), or NULL if there is none
+// Returns the matvec called "plain", "accelerate" (32 bits) or "neon" (8 or 4 bits), or NULL if there is none
 // for weights of this many bits. Call it on the thread that will use it.
 matvec *matvec_named(const char *name, int bits);
 

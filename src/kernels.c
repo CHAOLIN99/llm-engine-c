@@ -158,6 +158,11 @@ static void plain_bytes(float *out, struct matrix w, struct matrix x, int rows, 
     }
 }
 
+// Every kernel ends with this, so that all of them round the same way.
+static float packed_result(int64_t steps, int64_t shift, const float *scales, float x_scale) {
+    return ((float)steps * scales[0] + (float)shift * scales[1]) * x_scale;
+}
+
 static void plain_packed(float *out, struct matrix w, struct matrix x, int rows, int cols) {
     const int groups = groups_in(cols);
     for (int r = 0; r < rows; r++) {
@@ -170,7 +175,7 @@ static void plain_packed(float *out, struct matrix w, struct matrix x, int rows,
             steps += level_at(row.packed, groups, c) * row.packed[g] * x.bytes[c];
             shift += lows[g] * x.bytes[c];
         }
-        out[r] = ((float)steps * row.scales[0] + (float)shift * row.scales[1]) * x.scales[0];
+        out[r] = packed_result(steps, shift, row.scales, x.scales[0]);
     }
 }
 
@@ -190,7 +195,7 @@ static void matvec_accelerate(float *out, struct matrix w, struct matrix x, int 
 
 // Four rows at a time: vdotq_s32 multiplies 16 pairs of bytes and adds them up in groups of 4.
 // The sums are whole numbers, so the result is the same as from matvec_plain, to the last bit.
-static void matvec_neon(float *out, struct matrix w, struct matrix x, int rows, int cols) {
+static void neon_bytes(float *out, struct matrix w, struct matrix x, int rows, int cols) {
     int r = 0;
     for (; r + 4 <= rows; r += 4) {
         const int8_t *row = w.bytes + (long)r * cols;
@@ -219,6 +224,53 @@ static void matvec_neon(float *out, struct matrix w, struct matrix x, int rows, 
     matvec_plain(out + r, matrix_from(w, r, cols), x, rows - r, cols);
 }
 
+// The levels of one group times 32 bytes of x, as four sums.
+static int32x4_t group_sums(const uint8_t *halves, const int8_t *x) {
+    const uint8x16_t both = vld1q_u8(halves);
+    const int8x16_t first = vreinterpretq_s8_u8(vandq_u8(both, vdupq_n_u8(15)));
+    const int8x16_t second = vreinterpretq_s8_u8(vshrq_n_u8(both, 4));
+    return vdotq_s32(vdotq_s32(vdupq_n_s32(0), first, vld1q_s8(x)), second, vld1q_s8(x + 16));
+}
+
+// Four groups at a time. The sums are whole numbers here too, but need 64 bits.
+static void neon_packed(float *out, struct matrix w, struct matrix x, int rows, int cols) {
+    const int groups = groups_in(cols);
+    const int whole = cols / GROUP;
+    int8_t last[GROUP] = {0}; // the rest of x, filled up with zeros
+    memcpy(last, x.bytes + whole * GROUP, (size_t)(cols % GROUP));
+    int32_t x_sums[LONGEST_ROW / GROUP];
+    for (int g = 0; g < groups; g++) {
+        const int8_t *at = g < whole ? x.bytes + g * GROUP : last;
+        x_sums[g] = vaddlvq_s8(vld1q_s8(at)) + vaddlvq_s8(vld1q_s8(at + 16));
+    }
+    for (int r = 0; r < rows; r++) {
+        const struct matrix row = matrix_from(w, r, cols);
+        const int8_t *lows = (const int8_t *)row.packed + groups;
+        const uint8_t *halves = row.packed + 2 * groups;
+        int64x2_t sums = vdupq_n_s64(0);
+        int64_t shift = 0;
+        int g = 0;
+        for (; g + 4 <= whole; g += 4) {
+            int32x4_t four[4];
+            for (int i = 0; i < 4; i++) {
+                four[i] = group_sums(halves + (g + i) * GROUP / 2, x.bytes + (g + i) * GROUP);
+            }
+            const int32x4_t levels = vpaddq_s32(vpaddq_s32(four[0], four[1]), vpaddq_s32(four[2], four[3]));
+            const int32x4_t steps = {row.packed[g], row.packed[g + 1], row.packed[g + 2], row.packed[g + 3]};
+            sums = vmlal_high_s32(vmlal_s32(sums, vget_low_s32(levels), vget_low_s32(steps)), levels, steps);
+        }
+        int64_t steps = vaddvq_s64(sums);
+        for (; g < groups; g++) {
+            const int8_t *at = g < whole ? x.bytes + g * GROUP : last;
+            steps += (int64_t)vaddvq_s32(group_sums(halves + g * GROUP / 2, at)) * row.packed[g];
+        }
+        for (g = 0; g < groups; g++) {
+            shift += lows[g] * x_sums[g];
+        }
+        out[r] = packed_result(steps, shift, row.scales, x.scales[0]);
+    }
+}
+
 matvec *matvec_named(const char *name, int bits) {
     if (strcmp(name, "plain") == 0) {
         return matvec_plain;
@@ -227,7 +279,10 @@ matvec *matvec_named(const char *name, int bits) {
         return matvec_accelerate;
     }
     if (strcmp(name, "neon") == 0 && bits == 8) {
-        return matvec_neon;
+        return neon_bytes;
+    }
+    if (strcmp(name, "neon") == 0 && bits == 4) {
+        return neon_packed;
     }
     return NULL;
 }

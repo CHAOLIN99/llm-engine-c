@@ -73,6 +73,36 @@ static void compare_bytes(matvec *fast, int rows, int cols, bool largest) {
     free(got);
 }
 
+// The same for packed weights. Everything in them is random, also the rest of the last group, which must
+// not count. Or the largest sums that a file can give.
+static void compare_packed(int rows, int cols, bool largest) {
+    const size_t size = (size_t)packed_size(cols);
+    const size_t groups = size / 18;
+    uint8_t *w = malloc((size_t)rows * size);
+    int8_t *x = malloc((size_t)cols); // exactly as long as x, so that reading further is an error
+    float scales[8];
+    float want[4];
+    float got[4] = {0};
+    EXPECT(w && x && rows <= 4);
+    for (size_t i = 0; i < (size_t)rows * size; i++) {
+        const bool low = i % size / groups == 1;
+        w[i] = (uint8_t)(!largest ? rand() : low ? 128 : 255);
+    }
+    for (int i = 0; i < cols; i++) {
+        x[i] = (int8_t)(largest ? -127 : rand() % 255 - 127);
+    }
+    for (int i = 0; i < 2 * rows; i++) {
+        scales[i] = (float)rand() / (float)RAND_MAX;
+    }
+    const struct matrix weights = {.packed = w, .scales = scales};
+    const struct matrix input = {.bytes = x, .scales = &(const float){0.3f}};
+    matvec_plain(want, weights, input, rows, cols);
+    matvec_named("neon", 4)(got, weights, input, rows, cols);
+    EXPECT(memcmp(got, want, (size_t)rows * sizeof *got) == 0);
+    free(w);
+    free(x);
+}
+
 static void test_rounding(void) {
     int8_t bytes[4];
     float scale;
@@ -261,7 +291,12 @@ int main(void) {
             compare_bytes(matvec_named("neon", 8), rows, cols, false);
         }
     }
-    compare_bytes(matvec_named("neon", 8), 4, 1 << 17, true); // the longest row that model_open accepts
+    for (int cols = 1; cols <= 300; cols++) { // the fast kernel works in groups of 4 * 32
+        compare_packed(1 + cols % 4, cols, false);
+    }
+    compare_bytes(matvec_named("neon", 8), 4, LONGEST_ROW, true);
+    compare_packed(4, LONGEST_ROW, true);
+    compare_packed(4, LONGEST_ROW - 1, true);
     compare(matvec_named("accelerate", 32), 768, 288);
     compare(matvec_named("accelerate", 32), 32000, 288);
 
@@ -275,7 +310,7 @@ int main(void) {
     EXPECT(matvec_named("accelerate", 32) != matvec_plain);
     EXPECT(BLASGetThreading() == BLAS_THREADING_SINGLE_THREADED);
     EXPECT(!matvec_named("fast", 32) && !matvec_named("accelerate", 8) && !matvec_named("neon", 32));
-    EXPECT(matvec_named("neon", 8) != matvec_plain);
+    EXPECT(matvec_named("neon", 8) != matvec_plain && matvec_named("neon", 4) != matvec_plain);
     puts("kernels ok");
     return 0;
 }
