@@ -7,7 +7,7 @@
 #include "forward.h"
 
 static const char *const TEMP = "build/test_model.bin";
-static const char *const SMALL = "build/test_model.q8";
+static const char *const SMALL = "build/test_model.small";
 
 // The weights are 0, 1, 2, ... so each value is its own position in the file.
 static void write_model(const int32_t header[7], int floats) {
@@ -85,14 +85,32 @@ static void test_bad_files(void) {
     expect_error((const int32_t[]){largest, largest, largest, 1, 1, -largest, largest}, 56, "file size");
 }
 
-static void convert(const char *path) {
+static void convert(const char *path, int bits) {
     char command[200];
-    snprintf(command, sizeof command, "rm -f %s && ./build/convert-sanitized %s %s", SMALL, path, SMALL);
+    snprintf(command, sizeof command, "rm -f %s && ./build/convert-sanitized %s %s %d", SMALL, path, SMALL, bits);
     EXPECT(system(command) == 0);
 }
 
-// Every weight must be within half a step of its scale.
-static void check_rounded(struct matrix got, struct matrix want, long rows, int cols) {
+static void check_packed(struct matrix got, struct matrix want, long rows, int cols) {
+    const size_t size = (size_t)packed_size(cols);
+    uint8_t *packed = malloc(size);
+    EXPECT(packed && !got.floats && !got.bytes);
+    EXPECT((uintptr_t)got.scales % 64 == 0 && (uintptr_t)got.packed % 64 == 0);
+    for (long r = 0; r < rows; r++) {
+        float scales[2];
+        pack_row(packed, scales, want.floats + r * cols, cols);
+        EXPECT(memcmp(got.packed + (size_t)r * size, packed, size) == 0);
+        EXPECT(memcmp(got.scales + 2 * r, scales, sizeof scales) == 0);
+    }
+    free(packed);
+}
+
+// Every 8-bit weight must be within half a step of its scale.
+static void check_matrix(struct matrix got, struct matrix want, long rows, int cols) {
+    if (got.packed) {
+        check_packed(got, want, rows, cols);
+        return;
+    }
     EXPECT(!got.floats && (uintptr_t)got.scales % 64 == 0 && (uintptr_t)got.bytes % 64 == 0);
     for (long i = 0; i < rows * cols; i++) {
         const float scale = got.scales[i / cols];
@@ -100,12 +118,12 @@ static void check_rounded(struct matrix got, struct matrix want, long rows, int 
     }
 }
 
-static void test_convert(const char *path) {
+static void test_convert(const char *path, int bits) {
     struct model m;
     struct model w;
-    convert(path);
+    convert(path, bits);
     EXPECT(!model_open(&m, SMALL) && !model_open(&w, path));
-    EXPECT(m.bits == 8 && w.bits == 32);
+    EXPECT(m.bits == bits && w.bits == 32);
     EXPECT(m.dim == w.dim && m.hidden == w.hidden && m.layers == w.layers && m.heads == w.heads);
     EXPECT(m.kv_heads == w.kv_heads && m.vocab == w.vocab && m.context == w.context);
     const long layers = m.layers;
@@ -114,16 +132,16 @@ static void test_convert(const char *path) {
     EXPECT(memcmp(m.attention_norm, w.attention_norm, (size_t)layers * norm) == 0);
     EXPECT(memcmp(m.hidden_norm, w.hidden_norm, (size_t)layers * norm) == 0);
     EXPECT(memcmp(m.final_norm, w.final_norm, norm) == 0);
-    check_rounded(m.embedding, w.embedding, m.vocab, m.dim);
-    check_rounded(m.query, w.query, layers * m.dim, m.dim);
-    check_rounded(m.key, w.key, shared, m.dim);
-    check_rounded(m.value, w.value, shared, m.dim);
-    check_rounded(m.attention_out, w.attention_out, layers * m.dim, m.dim);
-    check_rounded(m.gate, w.gate, layers * m.hidden, m.dim);
-    check_rounded(m.down, w.down, layers * m.dim, m.hidden);
-    check_rounded(m.up, w.up, layers * m.hidden, m.dim);
-    check_rounded(m.output, w.output, m.vocab, m.dim);
-    EXPECT((m.output.bytes == m.embedding.bytes) == (w.output.floats == w.embedding.floats));
+    check_matrix(m.embedding, w.embedding, m.vocab, m.dim);
+    check_matrix(m.query, w.query, layers * m.dim, m.dim);
+    check_matrix(m.key, w.key, shared, m.dim);
+    check_matrix(m.value, w.value, shared, m.dim);
+    check_matrix(m.attention_out, w.attention_out, layers * m.dim, m.dim);
+    check_matrix(m.gate, w.gate, layers * m.hidden, m.dim);
+    check_matrix(m.down, w.down, layers * m.dim, m.hidden);
+    check_matrix(m.up, w.up, layers * m.hidden, m.dim);
+    check_matrix(m.output, w.output, m.vocab, m.dim);
+    EXPECT((m.output.scales == m.embedding.scales) == (w.output.floats == w.embedding.floats));
     model_close(&m);
     model_close(&w);
 }
@@ -131,7 +149,7 @@ static void test_convert(const char *path) {
 // Changes one number of the header, or with -1 cuts off the last byte.
 static void expect_small_error(int field, int32_t value, const char *part) {
     struct model m;
-    convert(TEMP);
+    convert(TEMP, 8);
     FILE *file = fopen(SMALL, "r+b");
     EXPECT(file);
     if (field < 0) {
@@ -145,10 +163,10 @@ static void expect_small_error(int field, int32_t value, const char *part) {
 }
 
 // 6 hidden values: the rounded input does not fill whole floats, and must still fit in the session.
-static void test_tiny_forward(void) {
+static void test_tiny_forward(int bits) {
     struct model m;
     struct session s;
-    struct team *team = team_open("plain", 8, 1);
+    struct team *team = team_open("plain", bits, 1);
     EXPECT(team && !model_open(&m, SMALL) && session_open(&s, &m, team));
     EXPECT(isfinite(forward(&s, 1, 0)[0]));
     session_close(&s);
@@ -157,13 +175,17 @@ static void test_tiny_forward(void) {
 }
 
 static void test_small_files(void) {
-    test_convert("tests/fixtures/stories260K.bin");
+    test_convert("tests/fixtures/stories260K.bin", 8);
+    test_convert("tests/fixtures/stories260K.bin", 4);
     // Every number differs from the others where it can, and the output is separate.
     write_model((const int32_t[]){4, 6, 2, 2, 1, -5, 7}, 20 + 8 + 32 + 16 + 16 + 32 + 8 + 3 * 48 + 4 + 14 + 20);
-    test_convert(TEMP);
-    test_tiny_forward();
+    for (int bits = 4; bits <= 8; bits += 4) {
+        test_convert(TEMP, bits);
+        test_tiny_forward(bits);
+    }
     expect_small_error(1, 2, "cannot read");
-    expect_small_error(2, 4, "cannot read");
+    expect_small_error(2, 5, "cannot read");
+    expect_small_error(2, 4, "file size");
     expect_small_error(10, 2, "cannot read");
     expect_small_error(15, 1, "cannot read");
     expect_small_error(3, 0, "out of range");
@@ -177,35 +199,38 @@ static void test_small_files(void) {
 
 // Runs after test_small_files, which leaves a small model in TEMP.
 static void test_converter_refuses(void) {
-    convert(TEMP);
-    EXPECT(system("./build/convert-sanitized build/test_model.bin build/test_model.q8 2>/dev/null") != 0);
-    EXPECT(system("./build/convert-sanitized build/test_model.bin build/test_model.q8 2>&1 | grep -q exists") == 0);
+    convert(TEMP, 8);
+    EXPECT(system("./build/convert-sanitized build/test_model.bin build/test_model.small 2>/dev/null") != 0);
+    EXPECT(system("./build/convert-sanitized build/test_model.bin build/test_model.small 2>&1 | grep -q exists") == 0);
     struct model m;
     EXPECT(!model_open(&m, SMALL)); // still there and whole
     model_close(&m);
-    EXPECT(system("./build/convert-sanitized build/test_model.q8 build/twice.q8 2>&1 | grep -q already") == 0);
+    EXPECT(system("./build/convert-sanitized build/test_model.small build/twice 2>&1 | grep -q already") == 0);
     const int longest = 1 << 17;
     write_model((const int32_t[]){2, longest + 1, 1, 1, 1, 1, 1}, 26 + 6 * (longest + 1));
     EXPECT(remove(SMALL) == 0);
-    EXPECT(system("./build/convert-sanitized build/test_model.bin build/test_model.q8 2>&1 | grep -q long") == 0);
+    EXPECT(system("./build/convert-sanitized build/test_model.bin build/test_model.small 2>&1 | grep -q long") == 0);
     // The same limit for dim. The file claims 137 GB but is one large hole, and the time limit stops a
     // converter that starts to read it.
     const long dim = longest + 2;
     write_model((const int32_t[]){longest + 2, 1, 1, longest / 2 + 1, 1, 1, 1}, 0);
     EXPECT(truncate(TEMP, 28 + 4 * (dim + 3 * dim + 2 * dim * dim + 2 * 2 * dim + 3 * dim + 2)) == 0);
-    EXPECT(system("ulimit -t 5; ./build/convert-sanitized build/test_model.bin build/test_model.q8 2>&1 | "
+    EXPECT(system("ulimit -t 5; ./build/convert-sanitized build/test_model.bin build/test_model.small 2>&1 | "
                   "grep -q long") == 0);
     write_model((const int32_t[]){2, longest, 1, 1, 1, 1, 1}, 26 + 6 * longest);
-    convert(TEMP);
-    const float nan = NAN;
+    convert(TEMP, 8);
+    EXPECT(system("./build/convert-sanitized build/test_model.bin build/twice 5 2>&1 | grep -q usage") == 0);
+    const float nan = NAN; // in the second row of `gate`, after 22 other floats and the first row
     FILE *file = fopen(TEMP, "r+b");
-    EXPECT(file && fseek(file, 28, SEEK_SET) == 0 && fwrite(&nan, 4, 1, file) == 1 && fclose(file) == 0);
+    EXPECT(file && fseek(file, 28 + 24 * 4, SEEK_SET) == 0 && fwrite(&nan, 4, 1, file) == 1 && fclose(file) == 0);
     EXPECT(remove(SMALL) == 0);
-    EXPECT(system("./build/convert-sanitized build/test_model.bin build/test_model.q8 2>&1 | grep -q finite") == 0);
+    EXPECT(system("./build/convert-sanitized build/test_model.bin build/test_model.small 2>&1 | grep -q finite") == 0);
+    EXPECT(system("./build/convert-sanitized build/test_model.bin build/test_model.small 4 2>&1 | "
+                  "grep -q finite") == 0);
     EXPECT(access(SMALL, F_OK) != 0);
     // A full disk, imitated with a limit on the file size.
     EXPECT(system("trap '' XFSZ; ulimit -f 100; ./build/convert-sanitized tests/fixtures/stories260K.bin "
-                  "build/test_model.q8 2>&1 | grep -q 'all of it'") == 0);
+                  "build/test_model.small 2>&1 | grep -q 'all of it'") == 0);
     EXPECT(access(SMALL, F_OK) != 0);
 }
 

@@ -50,13 +50,13 @@ static const char *read_header(struct model *m, bool *separate_output) {
     m->bits = header[2];
     *separate_output = header[10] == 1;
     static const int32_t zeros[MODEL_HEADER - 11];
-    if (header[1] != 1 || m->bits != 8 || (header[10] != 0 && header[10] != 1) ||
+    if (header[1] != 1 || (m->bits != 8 && m->bits != 4) || (header[10] != 0 && header[10] != 1) ||
         memcmp(header + 11, zeros, sizeof zeros) != 0) {
         return "a model file of a kind this version cannot read";
     }
     const char *error = read_fields(m, header + 3);
     if (!error && (m->dim > MODEL_LONGEST_ROW || m->hidden > MODEL_LONGEST_ROW)) {
-        return "its rows are too long for 8-bit weights: their sums would not fit in 32 bits";
+        return "its rows are too long for 8-bit or 4-bit weights";
     }
     return error;
 }
@@ -82,8 +82,9 @@ static int64_t padded(int64_t size) {
     return (size + 63) / 64 * 64;
 }
 
-static int64_t lay_out_bytes(const struct model *m, const struct part *parts, int count, bool place) {
+static int64_t lay_out_small(const struct model *m, const struct part *parts, int count, bool place) {
     const char *file = m->file.bytes;
+    const bool packed = m->bits == 4;
     int64_t at = MODEL_HEADER * (int64_t)sizeof(int32_t);
     for (int i = 0; i < count; i++) {
         if (!parts[i].matrix) {
@@ -96,12 +97,13 @@ static int64_t lay_out_bytes(const struct model *m, const struct part *parts, in
     for (int i = 0; i < count; i++) {
         if (parts[i].matrix) {
             const int64_t scales = at;
-            at += padded(parts[i].rows * (int64_t)sizeof(float));
+            at += padded(parts[i].rows * (packed ? 2 : 1) * (int64_t)sizeof(float));
             if (place) {
                 *parts[i].matrix = (struct matrix){.scales = (const float *)(const void *)(file + scales),
-                                                   .bytes = (const int8_t *)file + at};
+                                                   .bytes = packed ? NULL : (const int8_t *)file + at,
+                                                   .packed = packed ? (const uint8_t *)file + at : NULL};
             }
-            at += padded(parts[i].rows * parts[i].cols);
+            at += padded(parts[i].rows * (packed ? packed_size(parts[i].cols) : parts[i].cols));
         }
     }
     return at;
@@ -130,7 +132,7 @@ static const char *find_weights(struct model *m, bool separate_output) {
     };
     const int count = sizeof parts / sizeof parts[0];
     int64_t (*const lay_out)(const struct model *, const struct part *, int, bool) =
-        m->bits == 32 ? lay_out_floats : lay_out_bytes;
+        m->bits == 32 ? lay_out_floats : lay_out_small;
     if ((int64_t)m->file.size != lay_out(m, parts, count, false)) {
         return "the file size does not match its header: cut off, or not a model file";
     }

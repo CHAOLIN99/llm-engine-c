@@ -8,7 +8,8 @@
 // holds one uint8 per group, its step; one int8 per group, its low; then 16 bytes per group: the low halves
 // are its first 16 values, the high halves the others. scales has two numbers per packed row.
 // value = (0 to 15) * step * scales[0] + low * scales[1]
-// A broken model file can hold -128 too. model_open refuses rows of bytes longer than MODEL_LONGEST_ROW.
+// A broken model file can hold -128 too. model_open refuses rows of bytes, and packed ones, longer than
+// MODEL_LONGEST_ROW.
 struct matrix {
     const float *floats; // two of these three are NULL
     const int8_t *bytes;
@@ -22,6 +23,9 @@ int packed_size(int cols);
 
 // The same matrix without its first `rows` rows.
 struct matrix matrix_from(struct matrix m, long rows, int cols);
+
+// Turns one row back into floats.
+void read_row(float *out, struct matrix m, long row, int cols);
 
 // Rounds one row to bytes. The scale is NaN when a value is not finite, so that errors stay visible.
 void round_row(int8_t *bytes, float *scale, const float *row, int cols);
