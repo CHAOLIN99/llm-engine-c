@@ -1,6 +1,6 @@
 # Plan: llm-engine-c
 
-Written 2026-12-25. Status: M3 in progress. Everything up to the 8-bit weights is measured, those only cold; the numbers are in the README. A changed decision updates this file in the same PR.
+Written 2026-12-25. Status: M3 in progress. Everything up to the 8-bit weights is measured; the numbers are in the README. The 8-bit weights are measured only cold. A changed decision updates this file in the same PR.
 
 Source: project 1 in the owner's list "Top 20 machine learning projects a MacBook Air M4 can train".
 

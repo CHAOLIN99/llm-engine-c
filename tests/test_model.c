@@ -147,9 +147,9 @@ static void test_convert(const char *path, int bits) {
 }
 
 // Changes one number of the header, or with -1 cuts off the last byte.
-static void expect_small_error(int field, int32_t value, const char *part) {
+static void expect_small_error(int bits, int field, int32_t value, const char *part) {
     struct model m;
-    convert(TEMP, 8);
+    convert(TEMP, bits);
     FILE *file = fopen(SMALL, "r+b");
     EXPECT(file);
     if (field < 0) {
@@ -183,18 +183,19 @@ static void test_small_files(void) {
         test_convert(TEMP, bits);
         test_tiny_forward(bits);
     }
-    expect_small_error(1, 2, "cannot read");
-    expect_small_error(2, 5, "cannot read");
-    expect_small_error(2, 4, "file size");
-    expect_small_error(10, 2, "cannot read");
-    expect_small_error(15, 1, "cannot read");
-    expect_small_error(3, 0, "out of range");
-    expect_small_error(7, 3, "head counts");
-    expect_small_error(3, (1 << 17) + 4, "too long");
-    expect_small_error(4, (1 << 17) + 1, "too long");
-    expect_small_error(4, 1 << 17, "file size");
-    expect_small_error(8, 21, "file size");
-    expect_small_error(-1, 0, "file size");
+    expect_small_error(8, 1, 2, "cannot read");
+    expect_small_error(8, 2, 5, "cannot read");
+    expect_small_error(8, 2, 4, "file size");
+    expect_small_error(8, 10, 2, "cannot read");
+    expect_small_error(8, 15, 1, "cannot read");
+    expect_small_error(8, 3, 0, "out of range");
+    expect_small_error(8, 7, 3, "head counts");
+    expect_small_error(8, 3, (1 << 17) + 4, "too long");
+    expect_small_error(8, 4, (1 << 17) + 1, "too long");
+    expect_small_error(4, 4, (1 << 17) + 1, "too long");
+    expect_small_error(8, 4, 1 << 17, "file size");
+    expect_small_error(8, 8, 21, "file size");
+    expect_small_error(8, -1, 0, "file size");
 }
 
 // Runs after test_small_files, which leaves a small model in TEMP.
@@ -210,6 +211,7 @@ static void test_converter_refuses(void) {
     write_model((const int32_t[]){2, longest + 1, 1, 1, 1, 1, 1}, 26 + 6 * (longest + 1));
     EXPECT(remove(SMALL) == 0);
     EXPECT(system("./build/convert-sanitized build/test_model.bin build/test_model.small 2>&1 | grep -q long") == 0);
+    EXPECT(system("./build/convert-sanitized build/test_model.bin build/test_model.small 4 2>&1 | grep -q long") == 0);
     // The same limit for dim. The file claims 137 GB but is one large hole, and the time limit stops a
     // converter that starts to read it.
     const long dim = longest + 2;
