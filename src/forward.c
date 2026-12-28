@@ -108,7 +108,7 @@ static void attend(float *out, const float *query, const float *keys, const floa
 static void multiply(struct session *s, float *out, struct matrix w, long from, const float *x, int rows, int cols) {
     struct matrix input = {.floats = x};
     float scale;
-    if (w.bytes) {
+    if (!w.floats) {
         int8_t *bytes = (int8_t *)s->rounded;
         round_row(bytes, &scale, x, cols);
         input = (struct matrix){.bytes = bytes, .scales = &scale};
@@ -153,10 +153,7 @@ static void feed_forward(struct session *s, int layer) {
 
 float *forward(struct session *s, int token, int position) {
     const struct model *m = s->model;
-    const struct matrix start = matrix_from(m->embedding, token, m->dim);
-    for (int i = 0; i < m->dim; i++) {
-        s->state[i] = start.floats ? start.floats[i] : (float)start.bytes[i] * start.scales[0];
-    }
+    read_row(s->state, m->embedding, token, m->dim);
     for (int layer = 0; layer < m->layers; layer++) {
         const long norm = (long)layer * m->dim;
         normalize(s->normed, s->state, m->attention_norm + norm, m->dim);

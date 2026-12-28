@@ -25,6 +25,29 @@ struct matrix matrix_from(struct matrix m, long rows, int cols) {
     return (struct matrix){.bytes = m.bytes + rows * cols, .scales = m.scales + rows};
 }
 
+// The level of value c of a packed row, 0 to 15.
+static int level_at(const uint8_t *packed, int groups, int c) {
+    const int i = c % GROUP;
+    const int both = packed[2 * groups + c / GROUP * (GROUP / 2) + i % (GROUP / 2)];
+    return i < GROUP / 2 ? both & 15 : both >> 4;
+}
+
+void read_row(float *out, struct matrix m, long row, int cols) {
+    const struct matrix from = matrix_from(m, row, cols);
+    const int groups = groups_in(cols);
+    for (int c = 0; c < cols; c++) {
+        if (from.floats) {
+            out[c] = from.floats[c];
+        } else if (from.packed) {
+            const int step = from.packed[c / GROUP];
+            const int low = (int8_t)from.packed[groups + c / GROUP];
+            out[c] = (float)(level_at(from.packed, groups, c) * step) * from.scales[0] + (float)low * from.scales[1];
+        } else {
+            out[c] = (float)from.bytes[c] * from.scales[0];
+        }
+    }
+}
+
 void round_row(int8_t *bytes, float *scale, const float *row, int cols) {
     float largest = 0.0f;
     bool finite = true;
@@ -140,15 +163,11 @@ static void plain_packed(float *out, struct matrix w, struct matrix x, int rows,
     for (int r = 0; r < rows; r++) {
         const struct matrix row = matrix_from(w, r, cols);
         const int8_t *lows = (const int8_t *)row.packed + groups;
-        const uint8_t *halves = row.packed + 2 * groups;
         int64_t steps = 0;
         int64_t shift = 0;
         for (int c = 0; c < cols; c++) {
             const int g = c / GROUP;
-            const int i = c % GROUP;
-            const int both = halves[g * GROUP / 2 + i % (GROUP / 2)];
-            const int level = i < GROUP / 2 ? both & 15 : both >> 4;
-            steps += level * row.packed[g] * x.bytes[c];
+            steps += level_at(row.packed, groups, c) * row.packed[g] * x.bytes[c];
             shift += lows[g] * x.bytes[c];
         }
         out[r] = ((float)steps * row.scales[0] + (float)shift * row.scales[1]) * x.scales[0];

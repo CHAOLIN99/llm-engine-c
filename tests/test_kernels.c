@@ -218,8 +218,11 @@ static void test_packed_matvec(void) {
     for (int r = 0; r < ROWS; r++) {
         double sum = 0;
         double size = 0;
+        float row[COLS];
+        read_row(row, w, r, COLS);
         for (int c = 0; c < COLS; c++) {
             const double product = (double)unpacked(packed + r * 54, scales + r * 2, COLS, c) * x[c] * 0.5;
+            EXPECT(row[c] == unpacked(packed + r * 54, scales + r * 2, COLS, c));
             sum += product;
             size += fabs(product);
         }

@@ -33,12 +33,14 @@ tell -p 1 -n 3         # every token is a candidate
 tell -n 5 -i "Tim had a dog"
 [ "$story" = "Tim had a dog" ] || fail "a prompt of exactly -n tokens"
 
-# An 8-bit model picks a kernel that can read it, and tells a story.
-SMALL=build/test_llm.q8
-rm -f $SMALL
-./build/convert-sanitized $MODEL $SMALL || fail "cannot convert"
-story=$("$LLM" -t 0 -n 5 $SMALL $TOKENIZER) || fail "exit status $? with 8 bits"
-[ "$story" = "$(head -c ${#story} tests/fixtures/stories260K.txt)" ] || fail "the 8-bit story starts differently"
+# A smaller model picks a kernel that can read it, and tells a story.
+SMALL=build/test_llm.small
+for bits in 4 8; do
+  rm -f $SMALL
+  ./build/convert-sanitized $MODEL $SMALL $bits || fail "cannot convert"
+  story=$("$LLM" -t 0 -n 5 $SMALL $TOKENIZER) || fail "exit status $? with $bits bits"
+  [ "$story" = "$(head -c ${#story} tests/fixtures/stories260K.txt)" ] || fail "the $bits-bit story starts differently"
+done
 
 rejects() { # expected message, arguments...
   want=$1; shift

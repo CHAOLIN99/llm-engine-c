@@ -20,7 +20,7 @@ assert abs(result["loss_per_token"] - loss) < 1e-4, result' "$@" || fail "differ
 matches 1 26 0.560450 $MODEL
 matches 4 565 0.954385 $MODEL
 
-# 8-bit weights. Only a few tokens: later, a float difference too small to matter flips a rounding, which
+# 8-bit and 4-bit weights. Only a few tokens: later, a float difference too small to matter flips a rounding, which
 # flips thousands more, and the loss moves by about 0.001.
 SMALL=build/test_loss.q8
 rm -f $SMALL
@@ -28,6 +28,9 @@ rm -f $SMALL
 TEXT=build/test_loss.txt
 printf 'Once upon a' > $TEXT
 matches 1 3 0.090198 $SMALL
+rm -f build/test_loss.q4
+./build/convert-sanitized $MODEL build/test_loss.q4 4 || fail "cannot convert to 4 bits"
+matches 1 3 0.059439 build/test_loss.q4
 TEXT=tests/fixtures/loss.txt
 plain=$("$LOSS" $SMALL $TOKENIZER $TEXT 4 plain 1) || fail "exit status $? with plain"
 neon=$("$LOSS" $SMALL $TOKENIZER $TEXT 4 neon 3) || fail "exit status $? with neon"
