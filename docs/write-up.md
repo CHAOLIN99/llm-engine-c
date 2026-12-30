@@ -18,7 +18,7 @@ All speeds are for generating text, in tokens per second, cold unless it says ho
 
 **8-bit weights gained the second most, probably because of memory.** Every token needs all the weights once. Those of stories110M do not fit in the caches, so the processor waits for main memory, and a quarter of the bytes means less waiting. That is not the whole story: this step also replaced Accelerate with our own code for whole numbers, and a quarter of the bytes gave only 2.1 times the speed.
 
-**4-bit weights help only the larger model.** On stories15M they are slower than 8-bit ones when cold. There the 8-bit weights probably fit in the caches already, so unpacking 4 bits is only extra work.
+**When cold, 4-bit weights are faster only on the larger model.** On stories15M they are slower than 8-bit ones. There the 8-bit weights probably fit in the caches already, so unpacking 4 bits is only extra work.
 
 **Threads gained 1.3 to 1.4 times and needed the most care,** in 191 new lines.
 
