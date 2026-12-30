@@ -35,9 +35,10 @@ void round_row(int8_t *bytes, float *scale, const float *row, int cols);
 // finite or too large to pack.
 void pack_row(uint8_t *packed, float *scales, const float *row, int cols);
 
-// out[rows] = w[rows][cols] * x[cols]. x is a matrix of one row, floats for floats and otherwise bytes.
+// Multiplies w[rows][cols] by each row of x[inputs][cols], which holds floats for floats and otherwise bytes.
+// The results for row i of x are out[i * apart] and the rows - 1 values after it.
 // With bytes or packed weights, the fast kernels need cols <= LONGEST_ROW: they size their sums and buffers for it.
-typedef void matvec(float *out, struct matrix w, struct matrix x, int rows, int cols);
+typedef void matvec(float *out, int apart, struct matrix w, struct matrix x, int rows, int cols, int inputs);
 
 matvec matvec_plain; // the reference for every other one
 

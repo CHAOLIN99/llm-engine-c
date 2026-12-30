@@ -179,23 +179,32 @@ static void plain_packed(float *out, struct matrix w, struct matrix x, int rows,
     }
 }
 
-void matvec_plain(float *out, struct matrix w, struct matrix x, int rows, int cols) {
-    if (w.floats) {
-        plain_floats(out, w.floats, x.floats, rows, cols);
-    } else if (w.packed) {
-        plain_packed(out, w, x, rows, cols);
-    } else {
-        plain_bytes(out, w, x, rows, cols);
+void matvec_plain(float *out, int apart, struct matrix w, struct matrix x, int rows, int cols, int inputs) {
+    for (int i = 0; i < inputs; i++) {
+        const struct matrix input = matrix_from(x, i, cols);
+        float *to = out + (long)i * apart;
+        if (w.floats) {
+            plain_floats(to, w.floats, input.floats, rows, cols);
+        } else if (w.packed) {
+            plain_packed(to, w, input, rows, cols);
+        } else {
+            plain_bytes(to, w, input, rows, cols);
+        }
     }
 }
 
-static void matvec_accelerate(float *out, struct matrix w, struct matrix x, int rows, int cols) {
-    cblas_sgemv(CblasRowMajor, CblasNoTrans, rows, cols, 1.0f, w.floats, cols, x.floats, 1, 0.0f, out, 1);
+static void matvec_accelerate(float *out, int apart, struct matrix w, struct matrix x, int rows, int cols,
+                              int inputs) {
+    for (int i = 0; i < inputs; i++) {
+        const float *input = matrix_from(x, i, cols).floats;
+        cblas_sgemv(CblasRowMajor, CblasNoTrans, rows, cols, 1.0f, w.floats, cols, input, 1, 0.0f,
+                    out + (long)i * apart, 1);
+    }
 }
 
 // Four rows at a time: vdotq_s32 multiplies 16 pairs of bytes and adds them up in groups of 4.
 // The sums are whole numbers, so the result is the same as from matvec_plain, to the last bit.
-static void neon_bytes(float *out, struct matrix w, struct matrix x, int rows, int cols) {
+static void neon_bytes_once(float *out, struct matrix w, struct matrix x, int rows, int cols) {
     int r = 0;
     for (; r + 4 <= rows; r += 4) {
         const int8_t *row = w.bytes + (long)r * cols;
@@ -221,7 +230,7 @@ static void neon_bytes(float *out, struct matrix w, struct matrix x, int rows, i
             out[r + i] = (float)sum * w.scales[r + i] * x.scales[0];
         }
     }
-    matvec_plain(out + r, matrix_from(w, r, cols), x, rows - r, cols);
+    plain_bytes(out + r, matrix_from(w, r, cols), x, rows - r, cols);
 }
 
 // The levels of one group times 32 bytes of x, as four sums.
@@ -233,7 +242,7 @@ static int32x4_t group_sums(const uint8_t *halves, const int8_t *x) {
 }
 
 // Four groups at a time. The sums are whole numbers here too, but need 64 bits.
-static void neon_packed(float *out, struct matrix w, struct matrix x, int rows, int cols) {
+static void neon_packed_once(float *out, struct matrix w, struct matrix x, int rows, int cols) {
     const int groups = groups_in(cols);
     const int whole = cols / GROUP;
     int8_t last[GROUP] = {0}; // the rest of x, filled up with zeros
@@ -268,6 +277,18 @@ static void neon_packed(float *out, struct matrix w, struct matrix x, int rows, 
             shift += lows[g] * x_sums[g];
         }
         out[r] = packed_result(steps, shift, row.scales, x.scales[0]);
+    }
+}
+
+static void neon_bytes(float *out, int apart, struct matrix w, struct matrix x, int rows, int cols, int inputs) {
+    for (int i = 0; i < inputs; i++) {
+        neon_bytes_once(out + (long)i * apart, w, matrix_from(x, i, cols), rows, cols);
+    }
+}
+
+static void neon_packed(float *out, int apart, struct matrix w, struct matrix x, int rows, int cols, int inputs) {
+    for (int i = 0; i < inputs; i++) {
+        neon_packed_once(out + (long)i * apart, w, matrix_from(x, i, cols), rows, cols);
     }
 }
 

@@ -113,7 +113,7 @@ static void multiply(struct session *s, float *out, struct matrix w, long from, 
         round_row(bytes, &scale, x, cols);
         input = (struct matrix){.bytes = bytes, .scales = &scale};
     }
-    team_multiply(s->team, out, matrix_from(w, from, cols), input, rows, cols);
+    team_multiply(s->team, out, matrix_from(w, from, cols), input, rows, cols, 1);
 }
 
 static void attention(struct session *s, int layer, int position) {

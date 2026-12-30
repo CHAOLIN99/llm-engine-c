@@ -12,31 +12,41 @@ static float rounding(int cols) {
     return (float)cols * FLT_EPSILON;
 }
 
+// Fast kernels may take several inputs at a time, so every number from 1 to 6 has its turn.
+static int some_inputs(int rows, int cols) {
+    return 1 + (rows + cols) % 6;
+}
+
 static void compare(matvec *fast, int rows, int cols) {
+    const int inputs = some_inputs(rows, cols);
+    const int apart = rows + 1;
     float *w = malloc((size_t)rows * (size_t)cols * sizeof *w);
-    float *x = malloc((size_t)cols * sizeof *x);
+    float *x = malloc((size_t)inputs * (size_t)cols * sizeof *x);
     float *want = malloc((size_t)rows * sizeof *want);
-    float *got = malloc((size_t)rows * sizeof *got);
+    float *got = malloc((size_t)inputs * (size_t)apart * sizeof *got);
     EXPECT(w && x && want && got);
     for (long i = 0; i < (long)rows * cols; i++) {
         w[i] = (float)rand() / (float)RAND_MAX - 0.5f;
     }
-    for (int i = 0; i < cols; i++) {
+    for (int i = 0; i < inputs * cols; i++) {
         x[i] = (float)rand() / (float)RAND_MAX - 0.5f;
     }
-    for (int r = 0; r < rows; r++) {
-        got[r] = NAN; // whatever was there must not matter
+    for (int i = 0; i < inputs * apart; i++) {
+        got[i] = NAN; // whatever was there must not matter
     }
     const struct matrix weights = {.floats = w};
-    const struct matrix input = {.floats = x};
-    matvec_plain(want, weights, input, rows, cols);
-    fast(got, weights, input, rows, cols);
-    for (int r = 0; r < rows; r++) {
-        float size = 0;
-        for (int c = 0; c < cols; c++) {
-            size += fabsf(w[(long)r * cols + c] * x[c]);
+    fast(got, apart, weights, (struct matrix){.floats = x}, rows, cols, inputs);
+    for (int i = 0; i < inputs; i++) {
+        const float *input = x + (long)i * cols;
+        matvec_plain(want, rows, weights, (struct matrix){.floats = input}, rows, cols, 1);
+        for (int r = 0; r < rows; r++) {
+            float size = 0;
+            for (int c = 0; c < cols; c++) {
+                size += fabsf(w[(long)r * cols + c] * input[c]);
+            }
+            EXPECT(fabsf(got[i * apart + r] - want[r]) <= rounding(cols) * size);
         }
-        EXPECT(fabsf(got[r] - want[r]) <= rounding(cols) * size);
+        EXPECT(isnan(got[i * apart + rows])); // between the results
     }
     free(w);
     free(x);
@@ -44,33 +54,52 @@ static void compare(matvec *fast, int rows, int cols) {
     free(got);
 }
 
-// Whole numbers add up exactly, so here the results must be the same to the last bit.
-static void compare_bytes(matvec *fast, int rows, int cols, bool largest) {
-    int8_t *w = malloc((size_t)rows * (size_t)cols);
-    int8_t *x = malloc((size_t)cols);
-    float *scales = malloc((size_t)rows * sizeof *scales);
+// Whole numbers add up exactly, so with bytes the results must be the same to the last bit. Each input is
+// compared with the plain loops on that input alone. It is random, or the largest there is.
+static void compare_exactly(matvec *fast, struct matrix weights, int rows, int cols, bool largest) {
+    const int inputs = some_inputs(rows, cols);
+    const int apart = rows + 1;
+    int8_t *x = malloc((size_t)inputs * (size_t)cols); // no longer than needed, so that reading further is an error
+    float scales[6];
     float *want = malloc((size_t)rows * sizeof *want);
-    float *got = calloc((size_t)rows, sizeof *got);
-    EXPECT(w && x && scales && want && got);
+    float *got = malloc((size_t)inputs * (size_t)apart * sizeof *got);
+    EXPECT(x && want && got);
+    for (int i = 0; i < inputs * cols; i++) {
+        x[i] = (int8_t)(largest ? -127 : rand() % 255 - 127);
+    }
+    for (int i = 0; i < inputs; i++) {
+        scales[i] = (float)rand() / (float)RAND_MAX;
+    }
+    for (int i = 0; i < inputs * apart; i++) {
+        got[i] = NAN;
+    }
+    fast(got, apart, weights, (struct matrix){.bytes = x, .scales = scales}, rows, cols, inputs);
+    for (int i = 0; i < inputs; i++) {
+        const struct matrix input = {.bytes = x + (long)i * cols, .scales = &scales[i]};
+        matvec_plain(want, rows, weights, input, rows, cols, 1);
+        EXPECT(memcmp(got + i * apart, want, (size_t)rows * sizeof *want) == 0);
+        EXPECT(isnan(got[i * apart + rows]));
+    }
+    free(x);
+    free(want);
+    free(got);
+}
+
+static void compare_bytes(int rows, int cols, bool largest) {
+    int8_t *w = malloc((size_t)rows * (size_t)cols);
+    float *scales = malloc((size_t)rows * sizeof *scales);
+    EXPECT(w && scales);
     for (long i = 0; i < (long)rows * cols; i++) {
         w[i] = (int8_t)(largest ? -128 : rand() % 256 - 128);
-    }
-    for (int i = 0; i < cols; i++) {
-        x[i] = (int8_t)(largest ? -127 : rand() % 255 - 127);
     }
     for (int r = 0; r < rows; r++) {
         scales[r] = (float)rand() / (float)RAND_MAX;
     }
     const struct matrix weights = {.bytes = w, .scales = scales};
-    const struct matrix input = {.bytes = x, .scales = &(const float){0.3f}};
-    matvec_plain(want, weights, input, rows, cols);
-    fast(got, weights, input, rows, cols);
-    EXPECT(memcmp(got, want, (size_t)rows * sizeof *got) == 0);
+    compare_exactly(matvec_named("neon", 8), weights, rows, cols, largest);
+    compare_exactly(matvec_plain, weights, rows, cols, largest);
     free(w);
-    free(x);
     free(scales);
-    free(want);
-    free(got);
 }
 
 // The same for packed weights. Everything in them is random, also the rest of the last group, which must
@@ -79,28 +108,19 @@ static void compare_packed(int rows, int cols, bool largest) {
     const size_t size = (size_t)packed_size(cols);
     const size_t groups = size / 18;
     uint8_t *w = malloc((size_t)rows * size);
-    int8_t *x = malloc((size_t)cols); // exactly as long as x, so that reading further is an error
     float scales[8];
-    float want[4];
-    float got[4] = {0};
-    EXPECT(w && x && rows <= 4);
+    EXPECT(w && rows <= 4);
     for (size_t i = 0; i < (size_t)rows * size; i++) {
         const bool low = i % size / groups == 1;
         w[i] = (uint8_t)(!largest ? rand() : low ? 128 : 255);
-    }
-    for (int i = 0; i < cols; i++) {
-        x[i] = (int8_t)(largest ? -127 : rand() % 255 - 127);
     }
     for (int i = 0; i < 2 * rows; i++) {
         scales[i] = (float)rand() / (float)RAND_MAX;
     }
     const struct matrix weights = {.packed = w, .scales = scales};
-    const struct matrix input = {.bytes = x, .scales = &(const float){0.3f}};
-    matvec_plain(want, weights, input, rows, cols);
-    matvec_named("neon", 4)(got, weights, input, rows, cols);
-    EXPECT(memcmp(got, want, (size_t)rows * sizeof *got) == 0);
+    compare_exactly(matvec_named("neon", 4), weights, rows, cols, largest);
+    compare_exactly(matvec_plain, weights, rows, cols, largest);
     free(w);
-    free(x);
 }
 
 static void test_rounding(void) {
@@ -126,16 +146,16 @@ static void test_bytes(void) {
                              .scales = (const float[]){2, 0.5f, 1}};
     const struct matrix x = {.bytes = (const int8_t[]){1, -2, 10}, .scales = (const float[]){4}};
     float out[2];
-    matvec_plain(out, w, x, 2, 3);
+    matvec_plain(out, 2, w, x, 2, 3, 1);
     EXPECT(out[0] == 27 * 2 * 4 && out[1] == 54 * 0.5f * 4);
-    matvec_plain(out, matrix_from(w, 2, 3), x, 1, 3);
+    matvec_plain(out, 1, matrix_from(w, 2, 3), x, 1, 3, 1);
     EXPECT(out[0] == 127 * (1 - 2 - 10) * 4);
 
     enum { WIDE = 140000 }; // the sum does not fit in 32 bits
     static int8_t largest[WIDE];
     memset(largest, 127, sizeof largest);
     const struct matrix wide = {.bytes = largest, .scales = (const float[]){1}};
-    matvec_plain(out, wide, wide, 1, WIDE);
+    matvec_plain(out, 1, wide, wide, 1, WIDE, 1);
     EXPECT(out[0] == (float)(127L * 127 * WIDE));
 }
 
@@ -249,7 +269,7 @@ static void test_packed_matvec(void) {
         x[c] = (int8_t)(rand() % 255 - 127);
     }
     const struct matrix w = {.packed = packed, .scales = scales};
-    matvec_plain(out, w, (struct matrix){.bytes = x, .scales = (const float[]){0.5f}}, ROWS, COLS);
+    matvec_plain(out, ROWS, w, (struct matrix){.bytes = x, .scales = (const float[]){0.5f}}, ROWS, COLS, 1);
     for (int r = 0; r < ROWS; r++) {
         double sum = 0;
         double size = 0;
@@ -271,9 +291,9 @@ static void test_packed_matvec(void) {
     memset(largest + GROUPS, 127, GROUPS); // lows
     memset(x_wide, 127, sizeof x_wide);
     const struct matrix input = {.bytes = x_wide, .scales = (const float[]){1}};
-    matvec_plain(out, (struct matrix){.packed = largest, .scales = (const float[]){1, 0}}, input, 1, WIDE);
+    matvec_plain(out, 1, (struct matrix){.packed = largest, .scales = (const float[]){1, 0}}, input, 1, WIDE, 1);
     EXPECT(out[0] == (float)(15L * 255 * 127 * WIDE));
-    matvec_plain(out, (struct matrix){.packed = largest, .scales = (const float[]){0, 1}}, input, 1, WIDE);
+    matvec_plain(out, 1, (struct matrix){.packed = largest, .scales = (const float[]){0, 1}}, input, 1, WIDE, 1);
     EXPECT(out[0] == (float)(127L * 127 * WIDE));
 }
 
@@ -282,24 +302,25 @@ int main(void) {
     const float w[] = {1, 2, 3, 4, 5, 6};
     const float x[] = {1, -2, 10};
     float out[2];
-    matvec_plain(out, (struct matrix){.floats = w}, (struct matrix){.floats = x}, 2, 3);
+    matvec_plain(out, 2, (struct matrix){.floats = w}, (struct matrix){.floats = x}, 2, 3, 1);
     EXPECT(out[0] == 27 && out[1] == 54);
 
     // Sizes around the groups of 4, 8 and 16 that fast kernels work in, then two from stories15M.
     for (int rows = 1; rows <= 18; rows++) {
         for (int cols = 1; cols <= 18; cols++) {
             compare(matvec_named("accelerate", 32), rows, cols);
+            compare(matvec_plain, rows, cols);
         }
     }
     for (int rows = 1; rows <= 9; rows++) {
         for (int cols = 1; cols <= 70; cols++) {
-            compare_bytes(matvec_named("neon", 8), rows, cols, false);
+            compare_bytes(rows, cols, false);
         }
     }
     for (int cols = 1; cols <= 300; cols++) { // the fast kernel works in groups of 4 * 32
         compare_packed(1 + cols % 4, cols, false);
     }
-    compare_bytes(matvec_named("neon", 8), 4, LONGEST_ROW, true);
+    compare_bytes(4, LONGEST_ROW, true);
     compare_packed(4, LONGEST_ROW, true);
     compare_packed(4, LONGEST_ROW - 1, true);
     compare(matvec_named("accelerate", 32), 768, 288);
