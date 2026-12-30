@@ -22,6 +22,12 @@ test: $(TESTS) build/test_team-threads build/llm-sanitized build/loss-sanitized 
 	sh tests/test_llm.sh ./build/llm-sanitized
 	sh tests/test_loss.sh ./build/loss-sanitized
 	python3 tools/bench.py --runs 2 --pause 0 --out build/bench.json tests/fixtures/stories260K.bin
+	cp tests/fixtures/stories260K.bin build/small.bin
+	rm -f build/small.q8 build/small.q4
+	./build/convert-sanitized build/small.bin build/small.q8
+	./build/convert-sanitized build/small.bin build/small.q4 4
+	python3 tools/compare.py --quick --out build/compare-cold.json build/small
+	python3 tools/compare.py --quick --hot --out build/compare-hot.json build/small
 
 # Needs scripts/get-models.sh and the logits from tools/reference.py, so CI does not run it.
 test-15m: build/test_forward

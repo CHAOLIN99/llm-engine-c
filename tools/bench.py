@@ -37,6 +37,12 @@ def machine():
     }
 
 
+def build_bench():
+    # -B: never measure a binary from other code or flags. An outer `make -s` would hide the build line.
+    build = output("env", "-u", "MAKEFLAGS", "make", "-B", "build/bench").splitlines()[-1]
+    return build, output("git", "describe", "--always", "--dirty")
+
+
 def measure(model, how, heat=0):
     return json.loads(output("build/bench", model, str(heat), *how))
 
@@ -79,15 +85,13 @@ def main():
     args = parser.parse_args()
 
     subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])  # no sleep while this runs
-    # -B: never measure a binary from other code or flags. An outer `make -s` would hide the build line.
-    build = output("env", "-u", "MAKEFLAGS", "make", "-B", "build/bench")
-    commit = output("git", "describe", "--always", "--dirty")
+    build, commit = build_bench()
     state = "hot" if args.hot else "cold"
     report = {
         "date": time.strftime("%Y-%m-%d %H:%M"),
         "command": sys.argv,
         "commit": commit,
-        "build": build.splitlines()[-1],
+        "build": build,
         "state": state,
         "kernel": args.kernel,
         "threads": args.threads,
