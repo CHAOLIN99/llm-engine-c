@@ -202,94 +202,158 @@ static void matvec_accelerate(float *out, int apart, struct matrix w, struct mat
     }
 }
 
-// Four rows at a time: vdotq_s32 multiplies 16 pairs of bytes and adds them up in groups of 4.
+// The fast kernels for bytes and packed weights take up to TOGETHER inputs at once, because loading and
+// unpacking the weights costs more than multiplying them. More would not fit in the registers. The functions
+// that take `const int n` inputs are compiled once for every n, so that the loops over them disappear.
+enum { TOGETHER = 4 };
+#define FOR_EVERY_N static inline __attribute__((always_inline))
+
+// Four rows. vdotq_s32 multiplies 16 pairs of bytes and adds them up in groups of 4.
 // The sums are whole numbers, so the result is the same as from matvec_plain, to the last bit.
-static void neon_bytes_once(float *out, struct matrix w, struct matrix x, int rows, int cols) {
-    int r = 0;
-    for (; r + 4 <= rows; r += 4) {
-        const int8_t *row = w.bytes + (long)r * cols;
-        int32x4_t sums[4][2] = {0};
-        int rest[4] = {0};
-        int c = 0;
-        for (; c + 32 <= cols; c += 32) {
-            const int8x16_t x0 = vld1q_s8(x.bytes + c);
-            const int8x16_t x1 = vld1q_s8(x.bytes + c + 16);
-            for (int i = 0; i < 4; i++) {
-                const int8_t *at = row + (long)i * cols + c;
-                sums[i][0] = vdotq_s32(sums[i][0], vld1q_s8(at), x0);
-                sums[i][1] = vdotq_s32(sums[i][1], vld1q_s8(at + 16), x1);
+FOR_EVERY_N void four_rows(float *out, int apart, struct matrix w, struct matrix x, int cols, const int n) {
+    const int unrolled = n > 2 ? 1 : 2; // twice the sums are faster while there are registers for them
+    int32x4_t sums[4][TOGETHER][2] = {0};
+    int rest[4][TOGETHER] = {0};
+    int c = 0;
+    for (; c + 16 * unrolled <= cols; c += 16 * unrolled) {
+        for (int u = 0; u < unrolled; u++) {
+            const int at = c + 16 * u;
+            for (int r = 0; r < 4; r++) {
+                const int8x16_t weights = vld1q_s8(w.bytes + (long)r * cols + at);
+                for (int i = 0; i < n; i++) {
+                    sums[r][i][u] = vdotq_s32(sums[r][i][u], weights, vld1q_s8(x.bytes + (long)i * cols + at));
+                }
             }
-        }
-        for (; c < cols; c++) {
-            for (int i = 0; i < 4; i++) {
-                rest[i] += row[(long)i * cols + c] * x.bytes[c];
-            }
-        }
-        for (int i = 0; i < 4; i++) {
-            const int sum = vaddvq_s32(vaddq_s32(sums[i][0], sums[i][1])) + rest[i];
-            out[r + i] = (float)sum * w.scales[r + i] * x.scales[0];
         }
     }
-    plain_bytes(out + r, matrix_from(w, r, cols), x, rows - r, cols);
+    for (; c < cols; c++) {
+        for (int r = 0; r < 4; r++) {
+            for (int i = 0; i < n; i++) {
+                rest[r][i] += w.bytes[(long)r * cols + c] * x.bytes[(long)i * cols + c];
+            }
+        }
+    }
+    for (int r = 0; r < 4; r++) {
+        for (int i = 0; i < n; i++) {
+            const int sum = vaddvq_s32(vaddq_s32(sums[r][i][0], sums[r][i][1])) + rest[r][i];
+            out[(long)i * apart + r] = (float)sum * w.scales[r] * x.scales[i];
+        }
+    }
 }
 
-// The levels of one group times 32 bytes of x, as four sums.
-static int32x4_t group_sums(const uint8_t *halves, const int8_t *x) {
+FOR_EVERY_N void bytes_rows(float *out, int apart, struct matrix w, struct matrix x, int rows, int cols, const int n) {
+    int r = 0;
+    for (; r + 4 <= rows; r += 4) {
+        four_rows(out + r, apart, matrix_from(w, r, cols), x, cols, n);
+    }
+    matvec_plain(out + r, apart, matrix_from(w, r, cols), x, rows - r, cols, n);
+}
+
+static void bytes_together(float *out, int apart, struct matrix w, struct matrix x, int rows, int cols, int n) {
+    switch (n) {
+    case 1: bytes_rows(out, apart, w, x, rows, cols, 1); break;
+    case 2: bytes_rows(out, apart, w, x, rows, cols, 2); break;
+    case 3: bytes_rows(out, apart, w, x, rows, cols, 3); break;
+    default: bytes_rows(out, apart, w, x, rows, cols, TOGETHER);
+    }
+}
+
+// Adds to each sum: step * the levels of one group * 32 bytes of that input.
+FOR_EVERY_N void add_group(int32x4_t *sums, const uint8_t *halves, int step, const int8_t *x, int cols, const int n) {
     const uint8x16_t both = vld1q_u8(halves);
     const int8x16_t first = vreinterpretq_s8_u8(vandq_u8(both, vdupq_n_u8(15)));
     const int8x16_t second = vreinterpretq_s8_u8(vshrq_n_u8(both, 4));
-    return vdotq_s32(vdotq_s32(vdupq_n_s32(0), first, vld1q_s8(x)), second, vld1q_s8(x + 16));
+    for (int i = 0; i < n; i++) {
+        const int8_t *at = x + (long)i * cols;
+        const int32x4_t half = vdotq_s32(vdupq_n_s32(0), first, vld1q_s8(at));
+        sums[i] = vmlaq_n_s32(sums[i], vdotq_s32(half, second, vld1q_s8(at + 16)), step);
+    }
 }
 
-// Four groups at a time. The sums are whole numbers here too, but need 64 bits.
-static void neon_packed_once(float *out, struct matrix w, struct matrix x, int rows, int cols) {
+// Adds up each group of one input. The sums are filled up with zeros to a multiple of 8.
+static void sum_groups(int16_t *sums, const int8_t *x, const int8_t *last, int cols) {
+    const int groups = groups_in(cols);
+    for (int g = 0; g < groups; g++) {
+        const int8_t *at = g < cols / GROUP ? x + g * GROUP : last;
+        sums[g] = (int16_t)(vaddlvq_s8(vld1q_s8(at)) + vaddlvq_s8(vld1q_s8(at + 16)));
+    }
+    for (int g = groups; g % 8 != 0; g++) {
+        sums[g] = 0;
+    }
+}
+
+// The sums are whole numbers here too.
+FOR_EVERY_N void packed_rows(float *out, int apart, struct matrix w, struct matrix x, int rows, int cols, const int n) {
+    enum { SAFE = 512 }; // groups whose largest products still fit in 32 bits
     const int groups = groups_in(cols);
     const int whole = cols / GROUP;
-    int8_t last[GROUP] = {0}; // the rest of x, filled up with zeros
-    memcpy(last, x.bytes + whole * GROUP, (size_t)(cols % GROUP));
-    int32_t x_sums[LONGEST_ROW / GROUP];
-    for (int g = 0; g < groups; g++) {
-        const int8_t *at = g < whole ? x.bytes + g * GROUP : last;
-        x_sums[g] = vaddlvq_s8(vld1q_s8(at)) + vaddlvq_s8(vld1q_s8(at + 16));
+    int8_t last[TOGETHER][GROUP] = {0}; // the rest of each input, filled up with zeros
+    int16_t x_sums[TOGETHER][LONGEST_ROW / GROUP];
+    for (int i = 0; i < n; i++) {
+        const int8_t *input = x.bytes + (long)i * cols;
+        memcpy(last[i], input + whole * GROUP, (size_t)(cols % GROUP));
+        sum_groups(x_sums[i], input, last[i], cols);
     }
     for (int r = 0; r < rows; r++) {
         const struct matrix row = matrix_from(w, r, cols);
         const int8_t *lows = (const int8_t *)row.packed + groups;
         const uint8_t *halves = row.packed + 2 * groups;
-        int64x2_t sums = vdupq_n_s64(0);
-        int64_t shift = 0;
-        int g = 0;
-        for (; g + 4 <= whole; g += 4) {
-            int32x4_t four[4];
-            for (int i = 0; i < 4; i++) {
-                four[i] = group_sums(halves + (g + i) * GROUP / 2, x.bytes + (g + i) * GROUP);
+        int64_t steps[TOGETHER] = {0};
+        for (int from = 0; from < groups; from += SAFE) {
+            int32x4_t sums[TOGETHER] = {0};
+            for (int g = from; g < whole && g < from + SAFE; g++) {
+                add_group(sums, halves + g * GROUP / 2, row.packed[g], x.bytes + g * GROUP, cols, n);
             }
-            const int32x4_t levels = vpaddq_s32(vpaddq_s32(four[0], four[1]), vpaddq_s32(four[2], four[3]));
-            const int32x4_t steps = {row.packed[g], row.packed[g + 1], row.packed[g + 2], row.packed[g + 3]};
-            sums = vmlal_high_s32(vmlal_s32(sums, vget_low_s32(levels), vget_low_s32(steps)), levels, steps);
+            if (whole < groups && whole < from + SAFE) {
+                add_group(sums, halves + whole * GROUP / 2, row.packed[whole], last[0], GROUP, n);
+            }
+            for (int i = 0; i < n; i++) {
+                steps[i] += vaddlvq_s32(sums[i]);
+            }
         }
-        int64_t steps = vaddvq_s64(sums);
-        for (; g < groups; g++) {
-            const int8_t *at = g < whole ? x.bytes + g * GROUP : last;
-            steps += (int64_t)vaddvq_s32(group_sums(halves + g * GROUP / 2, at)) * row.packed[g];
+        int32x4_t shifts[TOGETHER] = {0};
+        for (int g = 0; g < groups; g += 8) { // may read into the halves, but the sums there are 0
+            const int16x8_t low = vmovl_s8(vld1_s8(lows + g));
+            for (int i = 0; i < n; i++) {
+                const int16x8_t sum = vld1q_s16(x_sums[i] + g);
+                shifts[i] = vmlal_high_s16(vmlal_s16(shifts[i], vget_low_s16(low), vget_low_s16(sum)), low, sum);
+            }
         }
-        for (g = 0; g < groups; g++) {
-            shift += lows[g] * x_sums[g];
+        for (int i = 0; i < n; i++) {
+            out[(long)i * apart + r] = packed_result(steps[i], vaddvq_s32(shifts[i]), row.scales, x.scales[i]);
         }
-        out[r] = packed_result(steps, shift, row.scales, x.scales[0]);
+    }
+}
+
+static void packed_together(float *out, int apart, struct matrix w, struct matrix x, int rows, int cols, int n) {
+    switch (n) {
+    case 1: packed_rows(out, apart, w, x, rows, cols, 1); break;
+    case 2: packed_rows(out, apart, w, x, rows, cols, 2); break;
+    case 3: packed_rows(out, apart, w, x, rows, cols, 3); break;
+    default: packed_rows(out, apart, w, x, rows, cols, TOGETHER);
+    }
+}
+
+// Calls `together` with TOGETHER inputs at a time, and with few enough rows that they are still in the cache
+// for the next inputs.
+static void in_blocks(matvec *together, float *out, int apart, struct matrix w, struct matrix x, int rows, int cols,
+                      int inputs) {
+    const int block = inputs > TOGETHER ? 32 : rows;
+    for (int r = 0; r < rows; r += block) {
+        for (int i = 0; i < inputs; i += TOGETHER) {
+            const int n = inputs - i < TOGETHER ? inputs - i : TOGETHER;
+            together(out + (long)i * apart + r, apart, matrix_from(w, r, cols), matrix_from(x, i, cols),
+                     rows - r < block ? rows - r : block, cols, n);
+        }
     }
 }
 
 static void neon_bytes(float *out, int apart, struct matrix w, struct matrix x, int rows, int cols, int inputs) {
-    for (int i = 0; i < inputs; i++) {
-        neon_bytes_once(out + (long)i * apart, w, matrix_from(x, i, cols), rows, cols);
-    }
+    in_blocks(bytes_together, out, apart, w, x, rows, cols, inputs);
 }
 
 static void neon_packed(float *out, int apart, struct matrix w, struct matrix x, int rows, int cols, int inputs) {
-    for (int i = 0; i < inputs; i++) {
-        neon_packed_once(out + (long)i * apart, w, matrix_from(x, i, cols), rows, cols);
-    }
+    in_blocks(packed_together, out, apart, w, x, rows, cols, inputs);
 }
 
 matvec *matvec_named(const char *name, int bits) {
