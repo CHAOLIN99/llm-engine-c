@@ -1,4 +1,4 @@
-"""Prints the tables of the final comparison as Markdown and draws its chart, so that no number is copied by hand.
+"""Prints the speed tables of the final comparison as Markdown and draws its chart, so that no speed is copied by hand.
 
 Usage: python3 tools/report.py cold.json hot.json chart.svg   # both files come from tools/compare.py
 """
@@ -22,8 +22,6 @@ LEFT, WIDTH, ROW, PANEL = 210, 760, 26, 290
 
 
 def cell(settings, name):
-    if name not in settings:
-        return "–"
     values = speeds(settings[name]["runs"])
     digits = 0 if median(values) >= 100 else 1
     return f"{median(values):,.{digits}f} ({min(values):,.{digits}f}-{max(values):,.{digits}f})"

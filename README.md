@@ -49,9 +49,9 @@ Tokens per second when generating. Median of 5 measurements, with the lowest and
 | 4-bit | 9 MB | 16 MB | 0.9318 | 63 MB | 82 MB | 0.6163 |
 
 - **llama.cpp is faster at every weight size, also with its best thread count next to ours.** On stories110M it leads by 6% with 32-bit, 51% with 8-bit and 42% with 4-bit weights; on stories15M by 13%, 53% and 90%.
-- **At 32 bits this engine is faster than llama2.c, but only with more threads.** With 1 thread each, it is 5% faster on stories110M and 5% slower on stories15M.
+- **At 32 bits, llama2.c and this engine are close with 1 thread each:** this engine is 5% faster on stories110M and 6% slower on stories15M. With 3 threads it is 44% and 22% faster.
 - **Hot, 3 threads are slower than 1 with 32-bit weights,** on both models. Small weights stay the fastest: 4-bit ones lead on both models then. Each setting was heated once, for 10 minutes.
-- **llama.cpp reads prompts many times faster:** 6,914 against 762 tokens per second on stories110M with 4-bit weights, with 8 threads against 3. It reads the whole prompt at once, this engine one token at a time.
+- **llama.cpp reads prompts 8.5 to 35 times as fast,** depending on the model and the weights, with its best thread count against 3 threads here. It reads the whole prompt at once, this engine one token at a time.
 
 <details>
 <summary>The other engines with every setting, cold</summary>
@@ -83,17 +83,17 @@ What to keep in mind:
 - llama.cpp's own `llama-bench` feeds random tokens and does not pick the next one. This engine and llama2.c write real text and do pick it.
 - "4-bit" is not the same thing in both: llama.cpp keeps the output matrix at more bits. Its files are also larger (19 against 9 MB, 83 against 63 MB), mostly because they store the table of words twice. How much worse its predictions get was not measured.
 - llama.cpp ran with 1, 3, 4 and 8 threads. The thread counts of this engine are the best or nearly the best of the earlier sessions below. llama2.c ran with 1 thread, and its 8-bit program was not measured.
-- One measurement restarts a program for at least 3 seconds and takes the median. That is one start of the slowest settings and over 20 of the fastest, so the ranges are not equally smooth.
+- One measurement restarts a program for at least 3 seconds and takes the median. That is one start of the slowest settings and up to 26 of the fastest, and each start of `llama-bench` is already the mean of 5 repeats, so the ranges are not equally smooth.
 - Cold and hot are two sessions, one right after the other, so the difference between them is approximate. The other engines were not measured hot.
 - llama.cpp may use more threads than asked, through Accelerate. Other programs using the GPU would not have been noticed.
 
-Measured on 2026-12-29 at commit `abdc4cb` on a MacBook Air M4 (Mac16,12, 16 GB, macOS 27.3.1, Apple clang 21.0.0), on mains power with a full battery, in a random order. A cold measurement was repeated when other programs used more than a quarter of a core during it, whatever its speed; that happened twice. The loss was measured earlier, at the commits below. All values are in [results/](results/).
+Measured on 2026-12-29 at commit `abdc4cb` on a MacBook Air M4 (Mac16,12, 16 GB, macOS 27.3.1, Apple clang 21.0.0), on mains power with a full battery, in a random order. A cold measurement was repeated when other programs used more than a quarter of a core during it, whatever its speed; that happened twice. Hot ones were not repeated: others used a quarter of a core during 4-bit weights on stories15M, and half of that or less during the rest. The loss was measured with the same engine code. All values are in [results/](results/).
 
 ```bash
 sh scripts/get-engines.sh                                              # builds llama2.c and llama.cpp
 python3 tools/compare.py models/stories15M models/stories110M          # cold, about 1 hour
 python3 tools/compare.py --hot models/stories15M models/stories110M    # about 2 hours
-python3 tools/report.py cold.json hot.json docs/final-comparison.svg   # the tables and the chart
+python3 tools/report.py cold.json hot.json docs/final-comparison.svg   # the speed tables and the chart
 ```
 
 ## The steps one by one
@@ -182,7 +182,6 @@ Measured in a third session, with the 32-bit and 8-bit weights again for compari
 ```bash
 python3 tools/bench.py --kernel plain --threads 1 models/stories15M.bin models/stories110M.bin        # cold, about 5 minutes
 python3 tools/bench.py --kernel accelerate --threads 3 models/stories15M.bin models/stories110M.bin   # the same for the other rows
-python3 tools/bench.py --hot --kernel accelerate --threads 3 models/stories15M.bin models/stories110M.bin   # hot, about 22 minutes
 make build/convert
 ./build/convert models/stories15M.bin models/stories15M.q8      # the same for stories110M
 ./build/convert models/stories15M.bin models/stories15M.q4 4    # 4-bit
