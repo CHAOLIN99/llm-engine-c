@@ -17,7 +17,7 @@ struct matrix {
     const float *scales; // for bytes: value = byte * scale of its row
 };
 enum { GROUP = 32 };
-enum { LONGEST_ROW = 1 << 17 }; // so that a sum of products of bytes fits in 32 bits
+enum { LONGEST_ROW = 1 << 17 }; // a sum of this many products of bytes still fits in 32 bits
 
 // The size of one packed row.
 int packed_size(int cols);
@@ -36,6 +36,7 @@ void round_row(int8_t *bytes, float *scale, const float *row, int cols);
 void pack_row(uint8_t *packed, float *scales, const float *row, int cols);
 
 // out[rows] = w[rows][cols] * x[cols]. x is a matrix of one row, floats for floats and otherwise bytes.
+// With bytes or packed weights, cols must not be above LONGEST_ROW: fast kernels size their sums and buffers for it.
 typedef void matvec(float *out, struct matrix w, struct matrix x, int rows, int cols);
 
 matvec matvec_plain; // the reference for every other one
