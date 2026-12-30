@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 644" font-size="13" fill="#191919" font-family="-apple-system, Helvetica, Arial, sans-serif"><rect width="100%" height="100%" fill="#ffffff"/><text x="16" y="28" font-size="16" font-weight="600">Tokens per second when generating, cold, on the CPU</text>
+<rect x="16" y="42" width="12" height="12" rx="2" fill="#257de0"/>
+<text x="34" y="52" fill="#666666">this engine</text>
+<rect x="126" y="42" width="12" height="12" rx="2" fill="#f47230"/>
+<text x="144" y="52" fill="#666666">llama.cpp</text>
+<rect x="236" y="42" width="12" height="12" rx="2" fill="#00b894"/>
+<text x="254" y="52" fill="#666666">llama2.c</text>
+<text x="16" y="88" font-weight="600">stories15M</text>
+<text x="200" y="115" text-anchor="end">1. Plain loops, 1 thread</text>
+<path d="M210 102H219.4q4 0 4 4v10q0 4 -4 4H210z" fill="#257de0"/>
+<text x="229" y="115" >207</text>
+<text x="200" y="141" text-anchor="end">2. Accelerate, 1 thread</text>
+<path d="M210 128H270.9q4 0 4 4v10q0 4 -4 4H210z" fill="#257de0"/>
+<text x="281" y="141" >999</text>
+<text x="200" y="167" text-anchor="end">3. Accelerate, 3 threads</text>
+<path d="M210 154H289.7q4 0 4 4v10q0 4 -4 4H210z" fill="#257de0"/>
+<text x="300" y="167" >1,289</text>
+<text x="200" y="193" text-anchor="end">4. 8-bit, 3 threads</text>
+<path d="M210 180H482.3q4 0 4 4v10q0 4 -4 4H210z" fill="#257de0"/>
+<text x="492" y="193" >4,252</text>
+<text x="200" y="219" text-anchor="end">5. 4-bit, 3 threads</text>
+<path d="M210 206H459.0q4 0 4 4v10q0 4 -4 4H210z" fill="#257de0"/>
+<text x="469" y="219" >3,893</text>
+<text x="200" y="245" text-anchor="end">llama2.c, 32-bit, 1 thread</text>
+<path d="M210 232H274.7q4 0 4 4v10q0 4 -4 4H210z" fill="#00b894"/>
+<text x="285" y="245" >1,057</text>
+<text x="200" y="271" text-anchor="end">llama.cpp, 32-bit, 8 threads</text>
+<path d="M210 258H300.6q4 0 4 4v10q0 4 -4 4H210z" fill="#f47230"/>
+<text x="311" y="271" >1,456</text>
+<text x="200" y="297" text-anchor="end">llama.cpp, 8-bit, 3 threads</text>
+<path d="M210 284H628.7q4 0 4 4v10q0 4 -4 4H210z" fill="#f47230"/>
+<text x="639" y="297" >6,505</text>
+<text x="200" y="323" text-anchor="end">llama.cpp, 4-bit, 3 threads</text>
+<path d="M210 310H686.0q4 0 4 4v10q0 4 -4 4H210z" fill="#f47230"/>
+<text x="696" y="323" >7,386</text>
+<path d="M210 96v238" stroke="#c2c2c2"/>
+<text x="16" y="378" font-weight="600">stories110M</text>
+<text x="200" y="405" text-anchor="end">1. Plain loops, 1 thread</text>
+<path d="M210 392H217.4q4 0 4 4v10q0 4 -4 4H210z" fill="#257de0"/>
+<text x="227" y="405" >22</text>
+<text x="200" y="431" text-anchor="end">2. Accelerate, 1 thread</text>
+<path d="M210 418H284.8q4 0 4 4v10q0 4 -4 4H210z" fill="#257de0"/>
+<text x="295" y="431" >152</text>
+<text x="200" y="457" text-anchor="end">3. Accelerate, 3 threads</text>
+<path d="M210 444H314.1q4 0 4 4v10q0 4 -4 4H210z" fill="#257de0"/>
+<text x="324" y="457" >208</text>
+<text x="200" y="483" text-anchor="end">4. 8-bit, 3 threads</text>
+<path d="M210 470H437.2q4 0 4 4v10q0 4 -4 4H210z" fill="#257de0"/>
+<text x="447" y="483" >445</text>
+<text x="200" y="509" text-anchor="end">5. 4-bit, 3 threads</text>
+<path d="M210 496H543.5q4 0 4 4v10q0 4 -4 4H210z" fill="#257de0"/>
+<text x="554" y="509" >650</text>
+<text x="200" y="535" text-anchor="end">llama2.c, 32-bit, 1 thread</text>
+<path d="M210 522H281.2q4 0 4 4v10q0 4 -4 4H210z" fill="#00b894"/>
+<text x="291" y="535" >145</text>
+<text x="200" y="561" text-anchor="end">llama.cpp, 32-bit, 8 threads</text>
+<path d="M210 548H320.1q4 0 4 4v10q0 4 -4 4H210z" fill="#f47230"/>
+<text x="330" y="561" >220</text>
+<text x="200" y="587" text-anchor="end">llama.cpp, 8-bit, 8 threads</text>
+<path d="M210 574H555.4q4 0 4 4v10q0 4 -4 4H210z" fill="#f47230"/>
+<text x="565" y="587" >673</text>
+<text x="200" y="613" text-anchor="end">llama.cpp, 4-bit, 8 threads</text>
+<path d="M210 600H686.0q4 0 4 4v10q0 4 -4 4H210z" fill="#f47230"/>
+<text x="696" y="613" >924</text>
+<path d="M210 386v238" stroke="#c2c2c2"/></svg>
