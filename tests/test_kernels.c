@@ -12,13 +12,8 @@ static float rounding(int cols) {
     return (float)cols * FLT_EPSILON;
 }
 
-// Fast kernels may take several inputs at a time, so every number from 1 to 6 has its turn.
-static int some_inputs(int rows, int cols) {
-    return 1 + (rows + cols) % 6;
-}
-
 static void compare(matvec *fast, int rows, int cols) {
-    const int inputs = some_inputs(rows, cols);
+    const int inputs = 1 + (rows + cols) % 6;
     const int apart = rows + 1;
     float *w = malloc((size_t)rows * (size_t)cols * sizeof *w);
     float *x = malloc((size_t)inputs * (size_t)cols * sizeof *x);
@@ -54,13 +49,14 @@ static void compare(matvec *fast, int rows, int cols) {
     free(got);
 }
 
+enum { MOST_INPUTS = 6 }; // fast kernels may take several at a time
+
 // Whole numbers add up exactly, so with bytes the results must be the same to the last bit. Each input is
 // compared with the plain loops on that input alone. It is random, or the largest there is.
-static void compare_exactly(matvec *fast, struct matrix weights, int rows, int cols, bool largest) {
-    const int inputs = some_inputs(rows, cols);
+static void compare_exactly(matvec *fast, struct matrix weights, int rows, int cols, int inputs, bool largest) {
     const int apart = rows + 1;
     int8_t *x = malloc((size_t)inputs * (size_t)cols); // no longer than needed, so that reading further is an error
-    float scales[6];
+    float scales[MOST_INPUTS];
     float *want = malloc((size_t)rows * sizeof *want);
     float *got = malloc((size_t)inputs * (size_t)apart * sizeof *got);
     EXPECT(x && want && got);
@@ -96,8 +92,10 @@ static void compare_bytes(int rows, int cols, bool largest) {
         scales[r] = (float)rand() / (float)RAND_MAX;
     }
     const struct matrix weights = {.bytes = w, .scales = scales};
-    compare_exactly(matvec_named("neon", 8), weights, rows, cols, largest);
-    compare_exactly(matvec_plain, weights, rows, cols, largest);
+    for (int inputs = 1; inputs <= MOST_INPUTS; inputs++) {
+        compare_exactly(matvec_named("neon", 8), weights, rows, cols, inputs, largest);
+        compare_exactly(matvec_plain, weights, rows, cols, inputs, largest);
+    }
     free(w);
     free(scales);
 }
@@ -118,8 +116,10 @@ static void compare_packed(int rows, int cols, bool largest) {
         scales[i] = (float)rand() / (float)RAND_MAX;
     }
     const struct matrix weights = {.packed = w, .scales = scales};
-    compare_exactly(matvec_named("neon", 4), weights, rows, cols, largest);
-    compare_exactly(matvec_plain, weights, rows, cols, largest);
+    for (int inputs = 1; inputs <= MOST_INPUTS; inputs++) {
+        compare_exactly(matvec_named("neon", 4), weights, rows, cols, inputs, largest);
+        compare_exactly(matvec_plain, weights, rows, cols, inputs, largest);
+    }
     free(w);
 }
 

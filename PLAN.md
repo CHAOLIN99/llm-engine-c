@@ -94,7 +94,7 @@ One checkbox is one PR of at most 400 changed lines. A deep clean follows every 
 
 **M5: a draft model** (project 10 in the list)
 
-stories15M guesses the next tokens, and stories110M checks them all at once. The text stays what stories110M writes alone. In a first test (60 stories, always the likeliest token) both chose the same next token 86% of the time, which gives about 3.7 tokens per round of 4 guesses. That pays off only when reading several tokens together is at least 1.6 times as fast per token as one by one. Only 8-bit and 4-bit weights get fast code for this. The owner chose these steps on 2026-12-30.
+stories15M guesses the next tokens, and stories110M checks them all at once. The text stays what stories110M writes alone. In a first test (60 stories, always the likeliest token) both chose the same next token 86% of the time, which gives about 3.7 tokens per round of 4 guesses. That pays off only when reading several tokens together is at least 1.6 times as fast per token as one by one, or nearer 1.7 when counting that stories15M must also read its own last guess after a round without mistakes. Only 8-bit and 4-bit weights get fast code for this. The owner chose these steps on 2026-12-30.
 
 - [x] Multiply several inputs by one matrix, with the plain loops.
 - [ ] The same with the fast kernels for 8-bit and 4-bit weights, bit for bit the same as the plain one.
