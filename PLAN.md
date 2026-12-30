@@ -1,6 +1,6 @@
 # Plan: llm-engine-c
 
-Written 2026-12-25. Status: all steps are built and measured, cold and hot, next to llama2.c and llama.cpp; the numbers are in the README. What they mean is in `docs/write-up.md`. Only the release is left in M4. A changed decision updates this file in the same PR.
+Written 2026-12-25. Status: M0 to M4 are done and released as v0.1.0. The numbers are in the README, and what they mean is in `docs/write-up.md`. M5 has no steps yet. A changed decision updates this file in the same PR.
 
 Source: project 1 in the owner's list "Top 20 machine learning projects a MacBook Air M4 can train".
 
@@ -90,7 +90,7 @@ One checkbox is one PR of at most 400 changed lines. A deep clean follows every 
 - [x] A command that measures every step, llama2.c and llama.cpp in one session, theirs with 8-bit and 4-bit weights too: ours would look too good next to only their 32-bit ones.
 - [x] Final table and chart in the README, all from one session on one commit, with llama2.c and llama.cpp rerun in that same session. Hot runs with a full battery: charging may have slowed the first ones.
 - [x] Write-up: what each step gained, what it cost, and what did not work (`docs/write-up.md`).
-- [ ] Release v0.1.0, once the owner has read the write-up and the numbers.
+- [x] Release v0.1.0, once the owner has read the write-up and the numbers.
 
 **M5: later, separate decision:** a draft model for faster generation (project 10 in the list), GPU, SME2 instructions, other model families.
 
