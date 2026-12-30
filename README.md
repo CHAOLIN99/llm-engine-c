@@ -2,7 +2,7 @@
 
 **A language model engine written from scratch in C, made faster one measured step at a time.** It loads a small open model and generates text on a MacBook Air M4 with no fan. This page reports what each speed-up gained and what it cost.
 
-> **Status: all 5 steps are built, and measured against llama2.c and llama.cpp in one session.** From the plain loops to the fastest version, stories110M went from 22 to 650 tokens per second and stories15M from 207 to 4,252 (cold). **llama.cpp is still faster with every weight size**, by 6% to 90%. Next is the write-up. The design and build order are in [PLAN.md](PLAN.md).
+> **Status: all 5 steps are built, and measured against llama2.c and llama.cpp in one session.** From the plain loops to the fastest version, stories110M went from 22 to 650 tokens per second and stories15M from 207 to 4,252 (cold). **llama.cpp is still faster with every weight size**, by 6% to 90%. What each step gained, what it cost and what did not work is in the [write-up](docs/write-up.md); the design and build order are in [PLAN.md](PLAN.md).
 
 ## Try it
 
