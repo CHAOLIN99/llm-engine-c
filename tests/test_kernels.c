@@ -321,6 +321,7 @@ int main(void) {
         compare_packed(1 + cols % 4, cols, false);
     }
     compare_bytes(4, LONGEST_ROW, true);
+    compare_packed(4, 2 * 512 * GROUP + 1, false); // the fast kernel adds up 512 groups at a time
     compare_packed(4, LONGEST_ROW, true);
     compare_packed(4, LONGEST_ROW - 1, true);
     compare(matvec_named("accelerate", 32), 768, 288);

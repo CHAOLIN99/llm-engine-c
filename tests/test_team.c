@@ -8,7 +8,7 @@
 #include "kernels.h"
 #include "team.h"
 
-enum { ROWS = 1000, COLS = 288, INPUTS = 3 };
+enum { ROWS = 1000, COLS = 288, INPUTS = 6 }; // the fast kernels treat more than 4 differently
 
 static int running_threads(void) {
     thread_act_array_t list;
