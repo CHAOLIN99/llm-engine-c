@@ -71,8 +71,9 @@ def read_speeds(command, text, errors):
     if command[0] == "build/bench":
         return json.loads(text)
     if command[0] == LLAMA_BENCH:
-        prompt, generated = (test["avg_ts"] for test in json.loads(text))
-        return {"prompt_tokens_per_second": prompt, "generated_tokens_per_second": generated}
+        prompt, generated = json.loads(text)
+        return {"prompt_tokens_per_second": prompt["avg_ts"], "generated_tokens_per_second": generated["avg_ts"],
+                "prompt_repeats": prompt["samples_ts"], "generated_repeats": generated["samples_ts"]}  # fmt: skip
     return {"generated_tokens_per_second": float(re.search(r"achieved tok/s: ([\d.]+)", errors)[1])}
 
 
@@ -110,13 +111,15 @@ def start(command):
 
 def measure(commands):
     """Runs the commands one after the other and watches what other programs do meanwhile."""
-    result = {"time": time.strftime("%H:%M:%S"), "power": bench.output("pmset", "-g", "batt").splitlines()}
+    result = {"time": time.strftime("%H:%M:%S"), "power": [bench.output("pmset", "-g", "batt")]}
     begin, busy, own = time.monotonic(), busy_seconds(), own_seconds()
     time.sleep(MARGIN)
     result["starts"] = [start(command) for command in commands]
     time.sleep(MARGIN)
     others = (busy_seconds() - busy) - (own_seconds() - own)
-    return result | {"other_programs_cores": round(others / (time.monotonic() - begin), 2)}
+    result["other_programs_cores"] = round(others / (time.monotonic() - begin), 2)
+    result["power"].append(bench.output("pmset", "-g", "batt"))
+    return result
 
 
 def again_and_again(command, seconds):
