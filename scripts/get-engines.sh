@@ -12,8 +12,10 @@ get() { # name, url, commit
 get llama2.c https://github.com/karpathy/llama2.c 350e04fe35433e6d2941dce5a1f53308f87058eb
 get llama.cpp https://github.com/ggml-org/llama.cpp 7b923e60af99239b876f33c192b736623ab573cf # v1.2.0
 
-make -C engines/llama2.c run && mv engines/llama2.c/run engines/run-O3
-make -C engines/llama2.c runfast && mv engines/llama2.c/run engines/run-Ofast
+make -C engines/llama2.c run
+mv engines/llama2.c/run engines/run-O3
+make -C engines/llama2.c runfast
+mv engines/llama2.c/run engines/run-Ofast
 cmake -S engines/llama.cpp -B engines/llama.cpp/build -DCMAKE_BUILD_TYPE=Release
 cmake --build engines/llama.cpp/build -j 8 -t llama-bench llama-convert-llama2c-to-ggml llama-quantize
 
