@@ -7,7 +7,7 @@
 #include <stdlib.h>
 
 enum {
-    // Fewer weights than this stay on one thread. Set by speed on stories15M: from 2^17 on, its layers
+    // Fewer multiplications than this stay on one thread. Set by speed on stories15M: from 2^17 on, its layers
     // are no longer shared; below 2^16 nothing more is gained.
     SMALLEST_SHARED = 1 << 16,
     SPINS = 1 << 16, // roughly how long a worker watches for the next job before it sleeps
@@ -23,7 +23,7 @@ struct team {
     // The job. Written only while no worker is busy.
     float *out;
     struct matrix w, x;
-    int rows, cols, share;
+    int rows, cols, inputs, share;
     bool closing;
 
     atomic_uint job;    // goes up by one for every job
@@ -42,7 +42,8 @@ static void work(struct team *t) {
             return;
         }
         const int left = t->rows - row;
-        t->matvec(t->out + row, matrix_from(t->w, row, t->cols), t->x, left < t->share ? left : t->share, t->cols);
+        t->matvec(t->out + row, t->rows, matrix_from(t->w, row, t->cols), t->x, left < t->share ? left : t->share,
+                  t->cols, t->inputs);
     }
 }
 
@@ -84,9 +85,9 @@ static void start_job(struct team *t) {
     }
 }
 
-void team_multiply(struct team *t, float *out, struct matrix w, struct matrix x, int rows, int cols) {
-    if (t->threads == 1 || (long)rows * cols < SMALLEST_SHARED) {
-        t->matvec(out, w, x, rows, cols);
+void team_multiply(struct team *t, float *out, struct matrix w, struct matrix x, int rows, int cols, int inputs) {
+    if (t->threads == 1 || (long)rows * cols * inputs < SMALLEST_SHARED) {
+        t->matvec(out, rows, w, x, rows, cols, inputs);
         return;
     }
     t->out = out;
@@ -94,6 +95,7 @@ void team_multiply(struct team *t, float *out, struct matrix w, struct matrix x,
     t->x = x;
     t->rows = rows;
     t->cols = cols;
+    t->inputs = inputs;
     t->share = rows / (4 * t->threads) / 16 * 16 + 16; // whole groups of rows, for the fast kernels
     atomic_store(&t->next, 0);
     atomic_store(&t->busy, t->threads - 1);

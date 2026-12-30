@@ -1,6 +1,6 @@
 # Plan: llm-engine-c
 
-Written 2026-12-25. Status: M0 to M4 are done and released as v0.1.0. The numbers are in the README, and what they mean is in `docs/write-up.md`. M5 has no steps yet. A changed decision updates this file in the same PR.
+Written 2026-12-25. Status: M0 to M4 are done and released as v0.1.0. The numbers are in the README, and what they mean is in `docs/write-up.md`. M5 has begun with a draft model. A changed decision updates this file in the same PR.
 
 Source: project 1 in the owner's list "Top 20 machine learning projects a MacBook Air M4 can train".
 
@@ -92,7 +92,18 @@ One checkbox is one PR of at most 400 changed lines. A deep clean follows every 
 - [x] Write-up: what each step gained, what it cost, and what did not work (`docs/write-up.md`).
 - [x] Release v0.1.0, once the owner has read the write-up and the numbers.
 
-**M5: later, separate decision:** a draft model for faster generation (project 10 in the list), GPU, SME2 instructions, other model families.
+**M5: a draft model** (project 10 in the list)
+
+stories15M guesses the next tokens, and stories110M checks them all at once. The text stays what stories110M writes alone. In a first test (60 stories, always the likeliest token) both chose the same next token 86% of the time, which gives about 3.7 tokens per round of 4 guesses. That pays off only when reading several tokens together is at least 1.6 times as fast per token as one by one, or nearer 1.7 when counting that stories15M must also read its own last guess after a round without mistakes. Only 8-bit and 4-bit weights get fast code for this. The owner chose these steps on 2026-12-30.
+
+- [x] Multiply several inputs by one matrix, with the plain loops.
+- [ ] The same with the fast kernels for 8-bit and 4-bit weights, bit for bit the same as the plain one.
+- [ ] Read prompts in groups of tokens, and record the speed. If it is less than 1.6 times as fast per token, stop and show the owner.
+- [ ] A draft model as an option, always taking the likeliest token. A test checks that the text is the same without it.
+- [ ] Record 1, 2, 4 and 8 guesses, also if they turn out slower.
+- [ ] Random sampling with a draft model. The same seed may then give another story than without it.
+
+**Later, separate decisions:** GPU, SME2 instructions, other model families.
 
 ## 7. Risks
 

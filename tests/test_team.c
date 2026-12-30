@@ -8,7 +8,7 @@
 #include "kernels.h"
 #include "team.h"
 
-enum { ROWS = 1000, COLS = 288 };
+enum { ROWS = 1000, COLS = 288, INPUTS = 3 };
 
 static int running_threads(void) {
     thread_act_array_t list;
@@ -42,8 +42,8 @@ static void check_kernel(const char *name, bool plain) {
     EXPECT(team);
     const struct matrix weights = {.floats = w};
     const struct matrix input = {.floats = x};
-    matvec_plain(want, weights, input, FEW, COLS);
-    team_multiply(team, got, weights, input, FEW, COLS);
+    matvec_plain(want, FEW, weights, input, FEW, COLS, 1);
+    team_multiply(team, got, weights, input, FEW, COLS, 1);
     EXPECT((memcmp(got, want, sizeof got) == 0) == plain);
     team_close(team);
 }
@@ -57,13 +57,13 @@ static void check(int bits, int threads, int others) {
     const struct matrix weights = bits == 32  ? (struct matrix){.floats = w}
                                   : bits == 8 ? (struct matrix){.bytes = bytes, .scales = scales}
                                               : (struct matrix){.packed = packed, .scales = scales};
-    float x[COLS];
-    int8_t x_bytes[COLS];
-    float x_scale;
+    float x[INPUTS * COLS];
+    int8_t x_bytes[INPUTS * COLS];
+    float x_scales[INPUTS];
     const struct matrix input = bits == 32 ? (struct matrix){.floats = x}
-                                           : (struct matrix){.bytes = x_bytes, .scales = &x_scale};
-    float want[ROWS];
-    float got[ROWS + 1];
+                                           : (struct matrix){.bytes = x_bytes, .scales = x_scales};
+    float want[INPUTS * ROWS];
+    float got[INPUTS * ROWS + 1];
     for (int i = 0; i < ROWS * COLS; i++) {
         w[i] = (float)(rand() % 200 - 100);
     }
@@ -79,15 +79,19 @@ static void check(int bits, int threads, int others) {
     EXPECT(team && reaches(others + threads));
     for (int job = 0; job < 300; job++) {
         const int rows = 1 + rand() % ROWS;
-        for (int c = 0; c < COLS; c++) {
+        const int inputs = 1 + rand() % INPUTS;
+        const int results = inputs * rows;
+        for (int c = 0; c < inputs * COLS; c++) {
             x[c] = (float)(rand() % 200 - 100);
         }
-        round_row(x_bytes, &x_scale, x, COLS);
-        matvec_plain(want, weights, input, rows, COLS);
-        got[rows] = -1;
-        team_multiply(team, got, weights, input, rows, COLS);
-        EXPECT(memcmp(got, want, (size_t)rows * sizeof *got) == 0);
-        EXPECT(got[rows] == -1);
+        for (int i = 0; i < inputs; i++) {
+            round_row(x_bytes + i * COLS, &x_scales[i], x + i * COLS, COLS);
+        }
+        matvec_plain(want, rows, weights, input, rows, COLS, inputs);
+        got[results] = -1;
+        team_multiply(team, got, weights, input, rows, COLS, inputs);
+        EXPECT(memcmp(got, want, (size_t)results * sizeof *got) == 0);
+        EXPECT(got[results] == -1);
         if (job % 100 == 0) {
             usleep(50000); // long enough for the workers to fall asleep
         }
