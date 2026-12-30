@@ -23,6 +23,8 @@ test: $(TESTS) build/test_team-threads build/llm-sanitized build/loss-sanitized 
 	sh tests/test_loss.sh ./build/loss-sanitized
 	python3 tools/bench.py --runs 2 --pause 0 --out build/bench.json tests/fixtures/stories260K.bin
 	python3 tests/test_compare.py
+	python3 tools/report.py results/2026-12-29-1834-abdc4cb-compare-cold.json results/2026-12-29-1934-abdc4cb-compare-hot.json build/chart.svg
+	cmp build/chart.svg docs/final-comparison.svg
 	cp tests/fixtures/stories260K.bin build/small.bin
 	rm -f build/small.q8 build/small.q4
 	./build/convert-sanitized build/small.bin build/small.q8
