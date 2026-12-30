@@ -219,6 +219,11 @@ static void test_odd_rows(void) {
     row[39] = -3e38f; // their distance is not finite
     pack_row(packed, scales, row, PACKED);
     EXPECT(isnan(scales[0]) && isnan(scales[1]));
+    for (int c = 0; c < PACKED; c++) { // the best line starts below the lowest value, and that is not finite
+        row[c] = c < 32 ? -FLT_MAX * (1 - fmaxf((float)c - 11, 0) / 96) : 0;
+    }
+    pack_row(packed, scales, row, PACKED);
+    EXPECT(isnan(scales[0]) && isnan(scales[1]));
     for (int c = 0; c < PACKED; c++) {
         row[c] = (float)(c % 16 + 16) * 5e-43f; // scales too small to divide by exactly
     }
