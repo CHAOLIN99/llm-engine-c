@@ -88,7 +88,7 @@ One checkbox is one PR of at most 400 changed lines. A deep clean follows every 
 
 **M4: publish**
 - [x] A command that measures every step, llama2.c and llama.cpp in one session, theirs with 8-bit and 4-bit weights too: ours would look too good next to only their 32-bit ones.
-- [ ] Final table and chart in the README, all from one session on one commit, with llama2.c and llama.cpp rerun in that same session. Hot runs with a full battery: charging may have slowed the first ones.
+- [x] Final table and chart in the README, all from one session on one commit, with llama2.c and llama.cpp rerun in that same session. Hot runs with a full battery: charging may have slowed the first ones.
 - [ ] Write-up: what each step gained, what it cost, and what did not work. Release v0.1.0.
 
 **M5: later, separate decision:** a draft model for faster generation (project 10 in the list), GPU, SME2 instructions, other model families.
