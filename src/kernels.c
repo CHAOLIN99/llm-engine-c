@@ -118,7 +118,7 @@ void pack_row(uint8_t *packed, float *scales, const float *row, int cols) {
         fit_levels(&step, &low, values);
         scales[0] = fmaxf(scales[0], step / 255.0f);
         scales[1] = fmaxf(scales[1], fabsf(low) / 127.0f);
-        finite = finite && isfinite(step) && isfinite(low); // the range of huge values can overflow
+        finite = finite && isfinite(low); // huge values: their range overflows, which makes low NaN, or low does
     }
     if (!finite) {
         scales[0] = scales[1] = NAN;
