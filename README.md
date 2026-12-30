@@ -2,7 +2,7 @@
 
 **A language model engine written from scratch in C, made faster one measured step at a time.** It loads a small open model and generates text on a MacBook Air M4 with no fan. This page reports what each speed-up gained and what it cost.
 
-> **Status: step 4 of 5.** With Accelerate and 3 threads it is 6 to 9 times as fast as the plain version when cold, and less when hot, with the same output. 8-bit weights make that another 2.1 to 3.4 times as fast (cold), with a quarter of the space and slightly worse predictions. 4-bit weights come next. The design and build order are in [PLAN.md](PLAN.md).
+> **Status: all 5 steps are built and measured cold; the final comparison comes next.** With Accelerate and 3 threads it is 6 to 9 times as fast as the plain version when cold, and less when hot, with the same output. 8-bit weights make that another 2.1 to 3.4 times as fast (cold), with a quarter of the space and slightly worse predictions. With 3 threads, 4-bit weights are another 1.4 times as fast on the larger model and 10% slower on the small one, with clearly worse predictions there. The design and build order are in [PLAN.md](PLAN.md).
 
 ## Try it
 
@@ -24,7 +24,7 @@ The models are tiny and only know simple children's stories. Run `./build/llm` w
 | 2. Accelerate | Apple's math library does the matrix work | Speed, memory, quality loss |
 | 3. Threads | Work is split across the CPU cores | Speed, cold and hot, memory, quality loss |
 | 4. 8-bit weights | Each weight takes about a quarter of the space | Speed, memory, quality loss |
-| 5. 4-bit weights | About an eighth of the space | Speed, memory, quality loss |
+| 5. 4-bit weights | About a seventh of the space | Speed, memory, quality loss |
 
 A step that turns out slower is reported too.
 
@@ -80,6 +80,33 @@ Measured in a session of their own, with Accelerate again for comparison:
 - Reading a prompt with 3 threads: 7,240 and 497 tokens per second, against 1,402 and 220 with 32-bit weights.
 - Measured on 2026-12-26 at commit `8c074b0` on the same Mac, cold, on mains power with a full battery, thread counts in a random order. Not measured hot yet.
 
+### 4-bit weights
+
+Measured in a third session, with the 32-bit and 8-bit weights again for comparison:
+
+| Weights | Threads | stories15M | stories110M |
+|---|---|---|---|
+| 32-bit, Accelerate | 3 | 1,240 (976-1,266) | 200 (197-203) |
+| 8-bit, our own NEON code | 3 | **4,340 (4,300-4,364)** | 445 (443-447) |
+| 4-bit, our own NEON code | 1 | 2,526 (2,480-2,537) | 439 (436-442) |
+| | 2 | 3,535 (3,529-3,568) | 604 (600-609) |
+| | 3 (the default) | 3,900 (3,889-3,910) | 641 (641-646) |
+| | 4 | 3,800 (3,772-3,831) | 646 (592-650) |
+| | 6 | 3,377 (3,368-3,398) | 598 (594-600) |
+| | 8 | 3,330 (3,288-3,349) | 466 (463-467) |
+| | 10 | 2,214 (588-3,091) | 429 (421-445) |
+
+| 3 threads | stories15M, 8-bit | 4-bit | stories110M, 8-bit | 4-bit |
+|---|---|---|---|---|
+| Weights | 15 MB | 9 MB | 110 MB | 63 MB |
+| Peak memory | 23 MB | 16 MB | 129 MB | 82 MB |
+| Loss per token | 0.8629 | 0.9318 | 0.6076 | 0.6163 |
+
+- **On stories110M with 3 threads, 4-bit weights are 1.4 times as fast as 8-bit ones, for 1.6% more loss than 32-bit.**
+- **On stories15M they are only smaller:** 10% slower than 8-bit weights, with 8.5% more loss than 32-bit. Probably the 8-bit weights already fit in the caches there, so unpacking 4 bits is only extra work.
+- Reading a prompt with 3 threads: 5,966 and 749 tokens per second, against 7,212 and 496 with 8-bit weights.
+- Measured on 2026-12-29 at commit `9ed3b58` on the same Mac, cold, on mains power with a full battery, thread counts in a random order. A setting was measured again when another program used more than half a core during it, whatever the speed; the table has the first run of each in which a check every 5 seconds saw no such program. Two of them had to wait until the others were done. Shorter disturbances can be missed, and the 10-thread row may contain one. The other runs of the day, disturbed or with the battery still charging, are in [results/](results/) too. Not measured hot yet.
+
 ### Hot
 
 **Hot, Accelerate slows down a lot, and how much is not settled.** After 10 minutes of non-stop work, two attempts disagree, also on whether 3 threads still beat 1:
@@ -99,9 +126,10 @@ python3 tools/bench.py --kernel accelerate --threads 3 models/stories15M.bin mod
 python3 tools/bench.py --hot --kernel accelerate --threads 3 models/stories15M.bin models/stories110M.bin   # hot, about 22 minutes
 make build/convert
 ./build/convert models/stories15M.bin models/stories15M.q8      # the same for stories110M
-python3 tools/bench.py --kernel neon --threads 3 models/stories15M.q8 models/stories110M.q8           # cold, about 2 minutes
+./build/convert models/stories15M.bin models/stories15M.q4 4    # 4-bit
+python3 tools/bench.py --kernel neon --threads 3 models/stories15M.q8 models/stories110M.q8           # cold, about 2 minutes; .q4 for 4-bit
 make build/loss
-./build/loss models/stories15M.bin models/tokenizer.bin models/TinyStories-valid.txt 100 accelerate 3  # quality loss; neon for 8-bit
+./build/loss models/stories15M.bin models/tokenizer.bin models/TinyStories-valid.txt 100 accelerate 3  # quality loss; neon for 8-bit and 4-bit
 ```
 
 ## Why another one
