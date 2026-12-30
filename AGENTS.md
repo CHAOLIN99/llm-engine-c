@@ -6,7 +6,7 @@ Agent instructions (`CLAUDE.md` is a symlink to this file). Budget: 80 lines, ch
 
 ## What is here
 
-`build/llm` loads a model and writes text, multiplying with plain loops, Accelerate (32-bit weights) or our own NEON code (8-bit and 4-bit weights) (`-k`), on one or more threads (`-j`). `tools/convert.c` makes the 8-bit and 4-bit models. `tests/` checks its parts and the program itself. `tools/` holds the measuring commands (`bench` for speed and memory, `loss` for quality) and `reference.py`, which computes the expected logits with PyTorch.
+`build/llm` loads a model and writes text, multiplying with plain loops, Accelerate (32-bit weights) or our own NEON code (8-bit and 4-bit weights) (`-k`), on one or more threads (`-j`). `tools/convert.c` makes the 8-bit and 4-bit models. `tests/` checks its parts and the program itself. `tools/` holds the measuring commands (`bench` for speed and memory, `compare.py` for all engines in one session, `loss` for quality) and `reference.py`, which computes the expected logits with PyTorch.
 
 ## Commands
 
@@ -16,10 +16,10 @@ sh scripts/check.sh            # THE check. Run before saying "done"; CI runs th
 make                           # builds build/llm; run it without arguments for its options
 make test                      # only the tests, with sanitizers
 sh scripts/get-models.sh       # models, tokenizers and stories into models/, about 580 MB
-uv run tools/reference.py models/stories15M.pt models/stories15M.logits   # what the engine must match
-make test-15m                  # the forward pass on stories15M; needs the two commands above once
+uv run tools/reference.py models/stories15M.pt models/stories15M.logits && make test-15m   # stories15M against PyTorch; needs the models
 python3 tools/bench.py models/stories15M.bin   # speed and memory, saved in results/; --hot takes over 10 minutes per model
 make build/convert && ./build/convert models/stories15M.bin models/stories15M.q8   # 8-bit weights; add 4 for 4-bit
+python3 tools/compare.py models/stories15M models/stories110M   # every step next to llama2.c and llama.cpp (sh scripts/get-engines.sh); --hot takes 2 hours
 make build/loss && ./build/loss models/stories15M.bin models/tokenizer.bin models/TinyStories-valid.txt 100 accelerate 3   # quality loss
 sh scripts/pr-size.sh          # changed lines against origin/main, limit 400
 sh scripts/deep-clean-due.sh   # merged PRs since the last deep clean

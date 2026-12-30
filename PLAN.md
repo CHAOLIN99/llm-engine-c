@@ -48,7 +48,7 @@ A model trained in a later project can replace these if it is exported to the sa
 ## 5. How each claim is proved
 
 - **Correct:** for fixed prompts, the largest difference between our logits and PyTorch's stays within 1e-4, and the first 200 greedy tokens are identical. The plain loops are at most 3.8e-5 away on stories15M. 1e-4 catches a rotary base of 10001 instead of 10000, which is 3.4e-4 away and would pass at 1e-3. The 8-bit and 4-bit weights are judged by quality loss instead.
-- **Fast:** tokens per second for prompt reading and for generation, reported separately. At least 5 runs per setting, median and range, order shuffled, with cooling time between runs. A 10-minute run gives the hot number.
+- **Fast:** tokens per second for prompt reading and for generation, reported separately. At least 5 runs per setting, median and range, order shuffled, with cooling time between runs. A 10-minute run gives the hot number. In the final comparison (`tools/compare.py`), a measurement waits until the Mac is quiet, and a cold one is repeated when other programs used more than a quarter of a core during it, whatever its speed.
 - **Small:** size of the weights file, and peak resident memory.
 - **Quality loss:** average loss per token on the first 100 stories of the TinyStories validation file, compared with the 32-bit weights. Every format reads the same tokens. The models may have seen this text in training, so the number compares formats and says nothing about how good the model is.
 
@@ -87,6 +87,7 @@ One checkbox is one PR of at most 400 changed lines. A deep clean follows every 
 - [x] Record the 4-bit weights at 1, 2, 3, 4, 6, 8 and 10 threads, measured on `main`.
 
 **M4: publish**
+- [x] A command that measures every step, llama2.c and llama.cpp in one session, theirs with 8-bit and 4-bit weights too: ours would look too good next to only their 32-bit ones.
 - [ ] Final table and chart in the README, all from one session on one commit, with llama2.c and llama.cpp rerun in that same session. Hot runs with a full battery: charging may have slowed the first ones.
 - [ ] Write-up: what each step gained, what it cost, and what did not work. Release v0.1.0.
 
