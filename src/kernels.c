@@ -203,8 +203,9 @@ static void matvec_accelerate(float *out, int apart, struct matrix w, struct mat
 }
 
 // The fast kernels for bytes and packed weights take up to TOGETHER inputs at once, because loading and
-// unpacking the weights costs more than multiplying them. More would not fit in the registers. The functions
-// that take `const int n` inputs are compiled once for every n, so that the loops over them disappear.
+// unpacking the weights costs more than multiplying them. 4 is a compromise: 8 were a little faster for packed
+// weights and far slower for bytes. The functions that take `const int n` inputs are compiled once for every n,
+// so that the loops over them disappear.
 enum { TOGETHER = 4 };
 #define FOR_EVERY_N static inline __attribute__((always_inline))
 
