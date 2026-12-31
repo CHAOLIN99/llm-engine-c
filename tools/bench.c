@@ -9,20 +9,22 @@
 #include "sample.h"
 #include "tokenizer.h"
 
-enum { PROMPT_TOKENS = 8 * MOST_TOKENS, GENERATED_TOKENS = 200 };
+enum { PROMPT_TOKENS = 128, GENERATED_TOKENS = 200 };
+enum { CHECKED = 5 }; // tokens read at once to check 4 guesses, which needs the logits for all of them
 
 static double now(void) {
     return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9;
 }
 
-static double read_prompt(struct session *s) {
+static double read_prompt(struct session *s, int group, bool all_logits) {
     int tokens[PROMPT_TOKENS];
     for (int i = 0; i < PROMPT_TOKENS; i++) {
         tokens[i] = i % s->model->vocab; // which tokens they are does not change the work
     }
     const double start = now();
-    for (int i = 0; i < PROMPT_TOKENS; i += MOST_TOKENS) {
-        forward(s, tokens + i, MOST_TOKENS, i, 1);
+    for (int i = 0; i < PROMPT_TOKENS; i += group) {
+        const int count = PROMPT_TOKENS - i < group ? PROMPT_TOKENS - i : group;
+        forward(s, tokens + i, count, i, all_logits ? count : 1);
     }
     return (double)PROMPT_TOKENS / (now() - start);
 }
@@ -67,14 +69,17 @@ int main(int argc, char **argv) {
     while (now() < heated) {
         generate(&s);
     }
-    const double prompt = read_prompt(&s);
+    const double prompt = read_prompt(&s, MOST_TOKENS, false);
+    const double one_by_one = read_prompt(&s, 1, true);
+    const double checked = read_prompt(&s, CHECKED, true);
     const double generation = generate(&s);
 
     struct rusage usage;
     getrusage(RUSAGE_SELF, &usage);
-    printf("{\"prompt_tokens_per_second\": %.2f, \"generated_tokens_per_second\": %.2f, "
+    printf("{\"prompt_tokens_per_second\": %.2f, \"one_by_one_tokens_per_second\": %.2f, "
+           "\"checked_tokens_per_second\": %.2f, \"generated_tokens_per_second\": %.2f, "
            "\"peak_memory_bytes\": %ld, \"weights_bytes\": %zu}\n",
-           prompt, generation, usage.ru_maxrss, m.file.size);
+           prompt, one_by_one, checked, generation, usage.ru_maxrss, m.file.size);
     session_close(&s);
     team_close(team);
     model_close(&m);

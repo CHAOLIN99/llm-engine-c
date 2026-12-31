@@ -6,7 +6,7 @@
 #include "model.h"
 #include "team.h"
 
-enum { MOST_TOKENS = 16 }; // that can be read together; 32 gained only 3 to 6%
+enum { MOST_TOKENS = 16 }; // that can be read together; 32 gained little
 
 // The working memory for one text. Tokens are read in order, up to MOST_TOKENS (most) at a time.
 struct session {

@@ -162,7 +162,7 @@ static void expect_small_error(int bits, int field, int32_t value, const char *p
     EXPECT(error && strstr(error, part));
 }
 
-// 6 hidden values: the rounded input does not fill whole floats, and must still fit in the session.
+// A very small model with a separate output, reading two tokens at once.
 static void test_tiny_forward(int bits) {
     struct model m;
     struct session s;

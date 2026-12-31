@@ -25,7 +25,7 @@ bool session_open(struct session *s, const struct model *m, struct team *team) {
         {&s->up, most * hidden},
         {&s->scores, context},
         {&s->logits, most * (size_t)m->vocab},
-        {&s->rounded, most * (dim > hidden ? dim : hidden) / sizeof(float) + 1},
+        {&s->rounded, most * (dim > hidden ? dim : hidden) / sizeof(float)},
     };
     const size_t count = sizeof parts / sizeof parts[0];
 
@@ -140,11 +140,9 @@ static void attention(struct session *s, int layer, int position, int count) {
     multiply(s, s->query, m->query, square, s->normed, m->dim, m->dim, count);
     multiply(s, keys + first, m->key, narrow, s->normed, shared, m->dim, count);
     multiply(s, values + first, m->value, narrow, s->normed, shared, m->dim, count);
-    for (int i = 0; i < count; i++) { // all keys first: each token also looks at those before it in the group
+    for (int i = 0; i < count; i++) {
         rotate(s->query + (long)i * m->dim, m->heads, size, position + i);
         rotate(keys + first + (long)i * shared, m->kv_heads, size, position + i);
-    }
-    for (int i = 0; i < count; i++) {
         for (int h = 0; h < m->heads; h++) {
             const int from = h / sharing * size;
             const long to = (long)i * m->dim + h * size;
