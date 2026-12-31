@@ -7,7 +7,7 @@
 #include "generate.h"
 #include "tokenizer.h"
 
-enum { ADDED = 200, MOST_GIVEN = 32 }; // tokens for each story
+enum { ADDED = 200, MOST_GIVEN = 32 }; // tokens for each story, at most
 
 static const char *const PROMPTS[] = {
     "",
@@ -28,6 +28,7 @@ static double now(void) {
     return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9;
 }
 
+// Stops where the story ends: the start of another one is easy to guess, and build/llm does not write it.
 // The time to read the prompt does not count, except for the small model, which reads it to make its first guess.
 static void write_story(struct total *total, struct generator g, const int *prompt, int last) {
     int tokens[1 + MOST_GIVEN + 1 + ADDED];
@@ -40,11 +41,13 @@ static void write_story(struct total *total, struct generator g, const int *prom
     g.small = small;
     const int limit = last + ADDED;
     const double start = now();
-    while (last < limit) {
-        const int added = generate(&g, tokens, last, limit);
-        last += added;
-        total->tokens += added;
-        total->checks++;
+    for (bool ended = false; last < limit && !ended; total->checks++) {
+        const int end = last + generate(&g, tokens, last, limit);
+        while (last < end && !ended) {
+            last++;
+            total->tokens++;
+            ended = tokens[last] == TOKEN_BEGIN || tokens[last] == TOKEN_END;
+        }
     }
     total->seconds += now() - start;
 }

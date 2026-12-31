@@ -19,7 +19,7 @@ sh scripts/get-models.sh       # models, tokenizers and stories into models/, ab
 uv run tools/reference.py models/stories15M.pt models/stories15M.logits && make test-15m   # stories15M against PyTorch; needs the models
 python3 tools/bench.py models/stories15M.bin   # speed and memory, saved in results/; --hot takes over 10 minutes per model
 make build/convert && ./build/convert models/stories15M.bin models/stories15M.q8   # 8-bit weights; add 4 for 4-bit
-python3 tools/compare.py models/stories15M models/stories110M   # every step next to llama2.c and llama.cpp (sh scripts/get-engines.sh); --hot takes 2 hours; --draft models/stories15M measures guesses instead
+python3 tools/compare.py models/stories15M models/stories110M   # every step next to llama2.c and llama.cpp (sh scripts/get-engines.sh); --hot takes 2 hours; for guesses: --draft models/stories15M models/stories110M
 make build/loss && ./build/loss models/stories15M.bin models/tokenizer.bin models/TinyStories-valid.txt 100 accelerate 3   # quality loss
 sh scripts/pr-size.sh          # changed lines against origin/main, limit 400
 sh scripts/deep-clean-due.sh   # merged PRs since the last deep clean
