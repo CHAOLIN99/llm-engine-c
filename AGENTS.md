@@ -6,7 +6,7 @@ Agent instructions (`CLAUDE.md` is a symlink to this file). Budget: 80 lines, ch
 
 ## What is here
 
-`build/llm` loads a model and writes text, multiplying with plain loops, Accelerate (32-bit weights) or our own NEON code (8-bit and 4-bit weights) (`-k`), on one or more threads (`-j`). `tools/convert.c` makes the 8-bit and 4-bit models. `tests/` checks its parts and the program itself. `tools/` holds the measuring commands (`bench` for speed and memory, `compare.py` for all engines in one session, `report.py` for its tables and chart, `loss` for quality) and `reference.py`, which computes the expected logits with PyTorch.
+`build/llm` loads a model and writes text, multiplying with plain loops, Accelerate (32-bit weights) or our own NEON code (8-bit and 4-bit weights) (`-k`), on one or more threads (`-j`). A smaller model can guess tokens for it (`-d`). `tools/convert.c` makes the 8-bit and 4-bit models. `tests/` checks its parts and the program itself. `tools/` holds the measuring commands (`bench` for speed and memory, `compare.py` for all engines in one session, `report.py` for its tables and chart, `loss` for quality) and `reference.py`, which computes the expected logits with PyTorch.
 
 ## Commands
 

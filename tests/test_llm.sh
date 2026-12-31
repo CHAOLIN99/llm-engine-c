@@ -14,6 +14,10 @@ for kernel in plain accelerate; do
   [ "$story" = "$(cat tests/fixtures/stories260K.txt)" ] || fail "the greedy story differs with $kernel"
 done
 
+# With a draft model, here the model itself, the story stays the same.
+tell -t 0 -n 256 -d $MODEL -g 3
+[ "$story" = "$(cat tests/fixtures/stories260K.txt)" ] || fail "a draft model changes the story"
+
 # Its first paragraph as the prompt, longer than the model reads at once, must lead to the same story.
 tell -t 0 -n 256 -i "$(head -c 175 tests/fixtures/stories260K.txt)"
 [ "$story" = "$(cat tests/fixtures/stories260K.txt)" ] || fail "a long prompt changes the story"
@@ -61,5 +65,10 @@ rejects "not a kernel" -k fast $MODEL $TOKENIZER
 rejects "not a kernel" -k accelerate $SMALL $TOKENIZER
 rejects "from 1 to 64" -j 0 $MODEL $TOKENIZER
 rejects "not a model file" $TOKENIZER $TOKENIZER
+rejects "only works with -t 0" -d $MODEL $MODEL $TOKENIZER
+rejects "same vocabulary" -t 0 -d $SMALL $MODEL $TOKENIZER
+rejects "allowed range" -t 0 -g 0 -d $MODEL $MODEL $TOKENIZER
+rejects "allowed range" -t 0 -g 16 -d $MODEL $MODEL $TOKENIZER
+rejects "not a model file" -t 0 -d $TOKENIZER $MODEL $TOKENIZER
 rejects "not a tokenizer" $MODEL $MODEL
 echo "llm ok"
