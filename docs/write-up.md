@@ -64,7 +64,7 @@ After 10 minutes of non-stop work, the order changes. Only this engine was measu
 ## Next to the others
 
 - **llama.cpp is faster with every weight size:** by 6%, 51% and 42% on stories110M with 32, 8 and 4 bits, and by 13%, 53% and 90% on stories15M.
-- **It reads prompts 8.5 to 35 times as fast,** with its best thread count against 3 threads here. It reads the whole prompt at once, this engine one token at a time.
+- **It reads prompts 8.5 to 35 times as fast,** with its best thread count against 3 threads here. It reads the whole prompt at once; this engine still read one token at a time then.
 - **llama2.c is about equal with 1 thread,** when built with `-Ofast`. With `-O3` it is as fast as our plain loops. With Accelerate, this engine is 5% faster on stories110M and 6% slower on stories15M.
 
 The comparison is not exact: llama.cpp's own benchmark feeds random tokens and does not pick the next one, while this engine writes real text and does.
