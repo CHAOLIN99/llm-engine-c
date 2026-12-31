@@ -6,7 +6,7 @@ Agent instructions (`CLAUDE.md` is a symlink to this file). Budget: 80 lines, ch
 
 ## What is here
 
-`build/llm` loads a model and writes text, multiplying with plain loops, Accelerate (32-bit weights) or our own NEON code (8-bit and 4-bit weights) (`-k`), on one or more threads (`-j`). `tools/convert.c` makes the 8-bit and 4-bit models. `tests/` checks its parts and the program itself. `tools/` holds the measuring commands (`bench` for speed and memory, `compare.py` for all engines in one session, `report.py` for its tables and chart, `loss` for quality) and `reference.py`, which computes the expected logits with PyTorch.
+`build/llm` loads a model and writes text, multiplying with plain loops, Accelerate (32-bit weights) or our own NEON code (8-bit and 4-bit weights) (`-k`), on one or more threads (`-j`). A smaller model can guess tokens for it (`-d`). `tools/convert.c` makes the 8-bit and 4-bit models. `tests/` checks its parts and the program itself. `tools/` holds the measuring commands (`bench` for speed and memory, `compare.py` for all engines in one session, `report.py` for its tables and chart, `loss` for quality) and `reference.py`, which computes the expected logits with PyTorch.
 
 ## Commands
 
@@ -45,7 +45,7 @@ sh scripts/deep-clean-due.sh   # merged PRs since the last deep clean
 - With 8-bit or 4-bit weights a float difference of 1e-7 can flip a rounding, which flips thousands more: with 8 bits, two correct builds differ by about 0.001 in loss. Compare with PyTorch on a few tokens only.
 - Measure on a quiet Mac: an open browser, other builds or agents spoil the numbers. Commit first, or the result is marked `-dirty`.
 - This Mac has 4 fast and 6 efficient cores, so 10 equal shares wait for the slowest core. With large models, memory is the limit. On the 4 fast cores together our NEON loops read about 73 GB/s, hardly more than 1 core alone; Accelerate read 80 to 114 with 2 threads (#28 has the details).
-- Read one token at a time, stories260K is too small for `team.c` to share its work. Only groups of tokens, `test_team` and `make test-15m` test the threads.
+- stories260K is too small for `team.c` to share its work. Only `test_team` and `make test-15m` test the threads.
 - With no fan, the GPU lost about 40% of its speed within 4 minutes. One thread of plain loops lost only 3 to 6% after 10 minutes (`results/`). Accelerate loses far more: hot, 3 threads are slower than 1. Measure hot only on mains power with a full battery.
 
 ## Model routing: cheapest model that does the task well

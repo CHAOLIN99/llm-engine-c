@@ -42,13 +42,13 @@ static void check(const struct model *m, const struct file *file, const char *ke
 }
 
 // Reading tokens together must give the same logits as one by one, to the last bit.
-static void check_groups(const char *path, const char *kernel) {
+static void check_groups(const char *path, const char *kernel, int threads) {
     enum { TOKENS = 200 };
     struct model m;
     struct session one;
     struct session many;
     EXPECT(!model_open(&m, path));
-    struct team *team = team_open(kernel, m.bits, 1);
+    struct team *team = team_open(kernel, m.bits, threads);
     EXPECT(team && session_open(&one, &m, team) && session_open(&many, &m, team));
     const size_t row = (size_t)m.vocab * sizeof(float);
     float *want = malloc(TOKENS * row);
@@ -84,12 +84,13 @@ int main(int argc, char **argv) {
     check(&m, &file, "accelerate", 3, MOST_TOKENS);
     file_close(&file);
     model_close(&m);
-    check_groups("tests/fixtures/stories260K.bin", "plain");
+    check_groups("tests/fixtures/stories260K.bin", "plain", 1);
+    check_groups("tests/fixtures/stories260K.bin", "accelerate", 3);
     EXPECT(system("cd build && rm -f forward.q8 forward.q4 && "
                   "./convert-sanitized ../tests/fixtures/stories260K.bin forward.q8 && "
                   "./convert-sanitized ../tests/fixtures/stories260K.bin forward.q4 4") == 0);
-    check_groups("build/forward.q8", "neon");
-    check_groups("build/forward.q4", "neon");
+    check_groups("build/forward.q8", "neon", 1);
+    check_groups("build/forward.q4", "neon", 1);
     puts("forward ok");
     return 0;
 }

@@ -3,8 +3,7 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "forward.h"
-#include "sample.h"
+#include "generate.h"
 #include "tokenizer.h"
 
 static const char *const USAGE =
@@ -16,13 +15,16 @@ static const char *const USAGE =
     "  -s seed   the same seed gives the same story (default 1)\n"
     "  -k name   how to multiply: accelerate for 32-bit models and neon for smaller ones (the defaults),\n"
     "            or plain, the slow reference for both\n"
+    "  -d model  a smaller model that guesses the next tokens, to be faster; needs -t 0, and the same\n"
+    "            vocabulary and size of weights\n"
+    "  -g count  how many tokens it guesses at a time, 1 to 15 (default 4)\n"
     "  -j count  threads that share the work (default 3)\n";
 
 struct options {
-    const char *model, *tokenizer, *prompt;
+    const char *model, *tokenizer, *prompt, *draft;
     uint64_t count;
     const char *kernel;
-    int threads;
+    int threads, guesses;
     struct sampler sampler;
 };
 
@@ -40,9 +42,10 @@ static double number(const char *text, double smallest, double largest) {
     return value;
 }
 
-// The largest value is the last one a double can tell from the next.
-static uint64_t whole_number(const char *text, double smallest) {
-    const double value = number(text, smallest, 0x1p53 - 1);
+static const double LARGEST = 0x1p53 - 1; // the last whole number a double can tell from the next
+
+static uint64_t whole_number(const char *text, double smallest, double largest) {
+    const double value = number(text, smallest, largest);
     if (value != (double)(uint64_t)value) {
         fail(text, "not a number in the allowed range");
     }
@@ -51,17 +54,19 @@ static uint64_t whole_number(const char *text, double smallest) {
 
 static struct options read_options(int argc, char **argv) {
     // 3 threads are the fastest on an M4 when cold; more only wait for memory.
-    struct options o = {.prompt = "", .count = UINT64_MAX, .threads = 3,
+    struct options o = {.prompt = "", .count = UINT64_MAX, .threads = 3, .guesses = 4,
                         .sampler = {.temperature = 1, .top_p = 0.9f, .random = 1}};
-    for (int c; (c = getopt(argc, argv, "i:n:t:p:s:k:j:")) != -1;) {
+    for (int c; (c = getopt(argc, argv, "i:n:t:p:s:k:j:d:g:")) != -1;) {
         switch (c) {
         case 'i': o.prompt = optarg; break;
-        case 'n': o.count = whole_number(optarg, 1); break;
+        case 'n': o.count = whole_number(optarg, 1, LARGEST); break;
         case 't': o.sampler.temperature = (float)number(optarg, 0, 100); break;
         case 'p': o.sampler.top_p = (float)number(optarg, 0, 1); break;
-        case 's': o.sampler.random = whole_number(optarg, 0); break;
+        case 's': o.sampler.random = whole_number(optarg, 0, LARGEST); break;
         case 'k': o.kernel = optarg; break;
         case 'j': o.threads = team_threads(optarg); break;
+        case 'd': o.draft = optarg; break;
+        case 'g': o.guesses = (int)whole_number(optarg, 1, MOST_TOKENS - 1); break;
         default: fputs(USAGE, stderr); exit(2);
         }
     }
@@ -72,13 +77,16 @@ static struct options read_options(int argc, char **argv) {
     if (o.threads == 0) {
         fail("-j", "not a whole number from 1 to 64");
     }
+    if (o.draft && o.sampler.temperature != 0) {
+        fail("-d", "guessing only works with -t 0");
+    }
     o.model = argv[optind];
     o.tokenizer = argv[optind + 1];
     return o;
 }
 
-static void generate(struct session *s, const struct tokenizer *t, struct options *o) {
-    const int context = s->model->context;
+static void tell(struct session *large, struct session *small, const struct tokenizer *t, struct options *o) {
+    const int context = large->model->context;
     int *tokens = malloc((strlen(o->prompt) + 2 + (size_t)context) * sizeof *tokens); // the whole text
     char *text = malloc((size_t)t->longest);
     o->sampler.candidates = malloc((size_t)t->vocab * sizeof *o->sampler.candidates);
@@ -96,22 +104,18 @@ static void generate(struct session *s, const struct tokenizer *t, struct option
         fwrite(text, 1, (size_t)tokenizer_decode(t, tokens[i], tokens[i + 1], text), stdout);
     }
     fflush(stdout);
-    int read = 0;
-    for (int last = given; last < limit; last++) { // the last token there is so far
-        float *logits = NULL;
-        while (read <= last) {
-            const int left = last + 1 - read;
-            const int count = left < MOST_TOKENS ? left : MOST_TOKENS;
-            logits = forward(s, tokens + read, count, read, 1);
-            read += count;
+    struct generator g = {.large = large, .small = small, .sampler = &o->sampler, .guesses = o->guesses};
+    bool ended = false; // the training stories were separated by begin tokens
+    for (int last = given; last < limit && !ended;) {
+        const int end = last + generate(&g, tokens, last, limit);
+        for (; last < end && !ended; last++) {
+            const int next = tokens[last + 1];
+            ended = next == TOKEN_BEGIN || next == TOKEN_END;
+            if (!ended) {
+                fwrite(text, 1, (size_t)tokenizer_decode(t, tokens[last], next, text), stdout);
+            }
         }
-        const int next = sample(&o->sampler, logits, t->vocab);
-        if (next == TOKEN_BEGIN || next == TOKEN_END) {
-            break; // the training stories were separated by begin tokens
-        }
-        fwrite(text, 1, (size_t)tokenizer_decode(t, tokens[last], next, text), stdout);
         fflush(stdout);
-        tokens[last + 1] = next;
     }
     putchar('\n');
     free(tokens);
@@ -119,16 +123,28 @@ static void generate(struct session *s, const struct tokenizer *t, struct option
     free(o->sampler.candidates);
 }
 
+static void open_model(struct model *m, const char *path) {
+    const char *error = model_open(m, path);
+    if (error) {
+        fail(path, error);
+    }
+}
+
 int main(int argc, char **argv) {
     struct options o = read_options(argc, argv);
     struct model m;
+    struct model draft;
     struct tokenizer t;
     struct session s;
-    const char *error = model_open(&m, o.model);
-    if (error) {
-        fail(o.model, error);
+    struct session small;
+    open_model(&m, o.model);
+    if (o.draft) {
+        open_model(&draft, o.draft);
+        if (draft.vocab != m.vocab || draft.bits != m.bits) {
+            fail(o.draft, "needs the same vocabulary and size of weights as the model it guesses for");
+        }
     }
-    error = tokenizer_open(&t, o.tokenizer, m.vocab);
+    const char *error = tokenizer_open(&t, o.tokenizer, m.vocab);
     if (error) {
         fail(o.tokenizer, error);
     }
@@ -140,7 +156,14 @@ int main(int argc, char **argv) {
     if (!session_open(&s, &m, team)) {
         fail(o.model, "not enough memory");
     }
-    generate(&s, &t, &o);
+    if (o.draft && !session_open(&small, &draft, team)) {
+        fail(o.draft, "not enough memory");
+    }
+    tell(&s, o.draft ? &small : NULL, &t, &o);
+    if (o.draft) {
+        session_close(&small);
+        model_close(&draft);
+    }
     session_close(&s);
     team_close(team);
     tokenizer_close(&t);
