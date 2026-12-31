@@ -1,6 +1,6 @@
 """The final comparison: every step of our engine, llama2.c and llama.cpp in one session, saved as one JSON file.
 
-Usage: python3 tools/compare.py [--hot] [--quick] [--out FILE] model...
+Usage: python3 tools/compare.py [--hot] [--quick] [--draft MODEL] [--out FILE] model...
 
 A model is a path without its ending, such as models/stories15M. Its 8-bit (.q8) and 4-bit (.q4) versions must be
 next to it. llama2.c and llama.cpp come from scripts/get-engines.sh; --hot and --quick do without them.
@@ -13,6 +13,8 @@ Hot: only our engine. Each setting runs for 10 minutes, then 5 times, with nothi
 macOS counts the work of all cores; what is left after subtracting our own is the work of other programs. A cold
 measurement is repeated later when they used more than DISTURBED cores on average, whatever its speed. Hot ones cannot
 be repeated without heating up again, so there the number is only saved.
+
+With --draft, only our engine with 8-bit and 4-bit weights, cold, while that smaller model guesses the next tokens.
 """
 
 import argparse
@@ -37,6 +39,7 @@ MARGIN = 0.5  # seconds watched before and after: macOS updates its count with a
 DISTURBED = 0.25  # cores
 MOST_REPEATS = 100
 LONGEST_WAIT = 1800  # seconds
+GUESSES = (0, 1, 2, 3, 4, 8)
 LLAMA_BENCH = "engines/llama.cpp/build/bin/llama-bench"
 
 OURS = [("plain", 1, "bin"), ("accelerate", 1, "bin"), ("accelerate", 3, "bin"), ("neon", 3, "q8"), ("neon", 3, "q4")]
@@ -67,8 +70,16 @@ def other_commands(model):
     return commands
 
 
+def draft_commands(model, draft, tokenizer):
+    return {
+        f"{kind}, guesses: {guesses}": ["build/draft", f"{model}.{kind}", f"{draft}.{kind}", tokenizer, str(guesses), "neon", "3"]
+        for kind in ("q8", "q4")
+        for guesses in GUESSES
+    }  # fmt: skip
+
+
 def read_speeds(command, text, errors):
-    if command[0] == "build/bench":
+    if command[0] in ("build/bench", "build/draft"):
         return json.loads(text)
     if command[0] == LLAMA_BENCH:
         prompt, generated = json.loads(text)
@@ -172,19 +183,8 @@ def show(results):
                   f" ({min(values):,.0f}-{max(values):,.0f})")  # fmt: skip
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("models", nargs="+")
-    parser.add_argument("--hot", action="store_true")
-    parser.add_argument("--quick", action="store_true", help="one start each without waiting, only to test this script")
-    parser.add_argument("--out")
-    args = parser.parse_args()
-    state = "hot" if args.hot else "cold"
-    machine = bench.machine()
-    if not args.quick and ("AC" not in machine["power"] or machine["low_power_mode"]
-                           or "100%" not in bench.output("pmset", "-g", "batt")):  # fmt: skip
-        sys.exit("needs mains power, a full battery and low power mode off")
-
+def comparison(args):
+    """The commands for every engine, and the versions of the other engines."""
     commands = {}
     engines = {}
     for model in args.models:
@@ -196,10 +196,37 @@ def main():
         elif not args.quick and not args.hot:
             sys.exit(f"engines/ has no {Path(model).name}: run scripts/get-engines.sh")
         commands |= {(model, name): command for name, command in (our_commands(model) | others).items()}
+    return commands, engines
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("models", nargs="+")
+    parser.add_argument("--hot", action="store_true")
+    parser.add_argument("--quick", action="store_true", help="one start each without waiting, only to test this script")
+    parser.add_argument("--draft")
+    parser.add_argument("--tokenizer", default="models/tokenizer.bin", help="for the prompts of --draft")
+    parser.add_argument("--out")
+    args = parser.parse_args()
+    if args.draft and args.hot:
+        parser.error("--draft is only measured cold")
+    state = "hot" if args.hot else "cold"
+    machine = bench.machine()
+    if not args.quick and ("AC" not in machine["power"] or machine["low_power_mode"]
+                           or "100%" not in bench.output("pmset", "-g", "batt")):  # fmt: skip
+        sys.exit("needs mains power, a full battery and low power mode off")
+
+    if args.draft:
+        commands = {(model, name): command for model in args.models
+                    for name, command in draft_commands(model, args.draft, args.tokenizer).items()}  # fmt: skip
+        engines = {}
+    else:
+        commands, engines = comparison(args)
 
     subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])  # no sleep while this runs
-    build, commit = bench.build_bench()
-    path = Path(args.out or f"results/{time.strftime('%Y-%m-%d-%H%M')}-{commit}-compare-{state}.json")
+    kind = "draft" if args.draft else "compare"
+    build, commit = bench.build("build/draft" if args.draft else "build/bench")
+    path = Path(args.out or f"results/{time.strftime('%Y-%m-%d-%H%M')}-{commit}-{kind}-{state}.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     results = {}
     report = {"date": time.strftime("%Y-%m-%d %H:%M"), "command": sys.argv, "commit": commit, "build": build,

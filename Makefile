@@ -8,7 +8,7 @@ build/llm: $(wildcard src/*) Makefile
 	mkdir -p build
 	$(CC) $(CFLAGS) $(wildcard src/*.c) $(LDLIBS) -o $@
 
-build/bench build/loss build/convert: build/%: tools/%.c $(wildcard src/*) Makefile
+build/bench build/draft build/loss build/convert: build/%: tools/%.c $(wildcard src/*) Makefile
 	mkdir -p build
 	$(CC) $(CFLAGS) -Isrc $< $(PARTS) $(LDLIBS) -o $@
 
@@ -31,6 +31,7 @@ test: $(TESTS) build/test_team-threads build/llm-sanitized build/loss-sanitized 
 	./build/convert-sanitized build/small.bin build/small.q4 4
 	python3 tools/compare.py --quick --out build/compare-cold.json build/small
 	python3 tools/compare.py --quick --hot --out build/compare-hot.json build/small
+	python3 tools/compare.py --quick --draft build/small --tokenizer tests/fixtures/tok512.bin --out build/draft.json build/small
 
 # Needs scripts/get-models.sh and the logits from tools/reference.py, so CI does not run it.
 test-15m: build/test_forward build/convert-sanitized

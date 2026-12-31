@@ -37,10 +37,10 @@ def machine():
     }
 
 
-def build_bench():
+def build(program):
     # -B: never measure a binary from other code or flags. An outer `make -s` would hide the build line.
-    build = output("env", "-u", "MAKEFLAGS", "make", "-B", "build/bench").splitlines()[-1]
-    return build, output("git", "describe", "--always", "--dirty")
+    line = output("env", "-u", "MAKEFLAGS", "make", "-B", program).splitlines()[-1]
+    return line, output("git", "describe", "--always", "--dirty")
 
 
 def measure(model, how, heat=0):
@@ -85,13 +85,13 @@ def main():
     args = parser.parse_args()
 
     subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])  # no sleep while this runs
-    build, commit = build_bench()
+    line, commit = build("build/bench")
     state = "hot" if args.hot else "cold"
     report = {
         "date": time.strftime("%Y-%m-%d %H:%M"),
         "command": sys.argv,
         "commit": commit,
-        "build": build,
+        "build": line,
         "state": state,
         "kernel": args.kernel,
         "threads": args.threads,
