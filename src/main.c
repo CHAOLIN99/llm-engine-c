@@ -78,32 +78,43 @@ static struct options read_options(int argc, char **argv) {
 }
 
 static void generate(struct session *s, const struct tokenizer *t, struct options *o) {
-    int *prompt = malloc((strlen(o->prompt) + 1) * sizeof *prompt);
+    const int context = s->model->context;
+    int *tokens = malloc((strlen(o->prompt) + 2 + (size_t)context) * sizeof *tokens); // the whole text
     char *text = malloc((size_t)t->longest);
     o->sampler.candidates = malloc((size_t)t->vocab * sizeof *o->sampler.candidates);
-    if (!prompt || !text || !o->sampler.candidates) {
+    if (!tokens || !text || !o->sampler.candidates) {
         fail("prompt", "not enough memory");
     }
-    const int given = tokenizer_encode(t, o->prompt, prompt);
-    const int context = s->model->context;
+    tokens[0] = TOKEN_BEGIN;
+    const int given = tokenizer_encode(t, o->prompt, tokens + 1);
     const int limit = o->count < (uint64_t)context ? (int)o->count : context;
     if (given > limit) {
         fail("prompt", "longer than the model or -n allows");
     }
 
-    int token = TOKEN_BEGIN;
-    for (int position = 0; position < limit; position++) {
-        float *logits = forward(s, token, position);
-        const int next = position < given ? prompt[position] : sample(&o->sampler, logits, t->vocab);
+    for (int i = 0; i < given; i++) {
+        fwrite(text, 1, (size_t)tokenizer_decode(t, tokens[i], tokens[i + 1], text), stdout);
+    }
+    fflush(stdout);
+    int read = 0;
+    for (int last = given; last < limit; last++) { // the last token there is so far
+        float *logits = NULL;
+        while (read <= last) {
+            const int left = last + 1 - read;
+            const int count = left < MOST_TOKENS ? left : MOST_TOKENS;
+            logits = forward(s, tokens + read, count, read, 1);
+            read += count;
+        }
+        const int next = sample(&o->sampler, logits, t->vocab);
         if (next == TOKEN_BEGIN || next == TOKEN_END) {
             break; // the training stories were separated by begin tokens
         }
-        fwrite(text, 1, (size_t)tokenizer_decode(t, token, next, text), stdout);
+        fwrite(text, 1, (size_t)tokenizer_decode(t, tokens[last], next, text), stdout);
         fflush(stdout);
-        token = next;
+        tokens[last + 1] = next;
     }
     putchar('\n');
-    free(prompt);
+    free(tokens);
     free(text);
     free(o->sampler.candidates);
 }

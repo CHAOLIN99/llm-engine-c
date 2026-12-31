@@ -14,6 +14,10 @@ for kernel in plain accelerate; do
   [ "$story" = "$(cat tests/fixtures/stories260K.txt)" ] || fail "the greedy story differs with $kernel"
 done
 
+# Its first paragraph as the prompt, longer than the model reads at once, must lead to the same story.
+tell -t 0 -n 256 -i "$(head -c 175 tests/fixtures/stories260K.txt)"
+[ "$story" = "$(cat tests/fixtures/stories260K.txt)" ] || fail "a long prompt changes the story"
+
 tell -s 7; seven=$story
 tell -s 7; [ "$story" = "$seven" ] || fail "the same seed gave two stories"
 tell -s 8; [ "$story" != "$seven" ] || fail "-s changes nothing"

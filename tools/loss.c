@@ -30,7 +30,7 @@ static double surprise(const float *logits, int vocab, int next) {
 static void read_story(struct total *total, struct session *s, const int *tokens, int count) {
     int token = TOKEN_BEGIN;
     for (int i = 0; i < count && i < s->model->context; i++) {
-        total->loss += surprise(forward(s, token, i), s->model->vocab, tokens[i]);
+        total->loss += surprise(forward(s, &token, 1, i, 1), s->model->vocab, tokens[i]);
         total->tokens++;
         token = tokens[i];
     }

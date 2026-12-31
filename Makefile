@@ -33,7 +33,7 @@ test: $(TESTS) build/test_team-threads build/llm-sanitized build/loss-sanitized 
 	python3 tools/compare.py --quick --hot --out build/compare-hot.json build/small
 
 # Needs scripts/get-models.sh and the logits from tools/reference.py, so CI does not run it.
-test-15m: build/test_forward
+test-15m: build/test_forward build/convert-sanitized
 	./build/test_forward models/stories15M.bin models/stories15M.logits
 
 build/test_%: tests/test_%.c tests/expect.h $(wildcard src/*) Makefile
