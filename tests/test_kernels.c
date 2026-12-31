@@ -317,7 +317,7 @@ int main(void) {
             compare_bytes(rows, cols, false);
         }
     }
-    for (int cols = 1; cols <= 300; cols++) { // the fast kernel works in groups of 4 * 32
+    for (int cols = 1; cols <= 300; cols++) { // the fast kernel adds up the lows of 8 groups of 32 at a time
         compare_packed(1 + cols % 4, cols, false);
     }
     compare_bytes(4, LONGEST_ROW, true);

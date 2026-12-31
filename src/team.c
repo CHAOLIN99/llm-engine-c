@@ -7,8 +7,8 @@
 #include <stdlib.h>
 
 enum {
-    // Fewer multiplications than this stay on one thread. Set by speed on stories15M: from 2^17 on, its layers
-    // are no longer shared; below 2^16 nothing more is gained.
+    // Fewer multiplications than this stay on one thread. Set by speed on stories15M, one token at a time:
+    // from 2^17 on, its attention is no longer shared; below 2^16 nothing more is gained.
     SMALLEST_SHARED = 1 << 16,
     SPINS = 1 << 16, // roughly how long a worker watches for the next job before it sleeps
 };
