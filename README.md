@@ -190,11 +190,11 @@ The engine can read up to 16 tokens together, so that they share the work of loa
 | stories110M, 8-bit | 488 (483-494) | 1,342 (1,291-1,367) | 2.75 times | 1,776 (1,715-1,789) |
 | stories110M, 4-bit | 741 (663-770) | 1,231 (1,178-1,239) | 1.66 times | 1,503 (1,310-1,520) |
 
-- **On stories110M, reading 5 at once is 2.75 times as fast per token with 8-bit weights and 1.66 times with 4-bit weights.** A small model that guesses 4 tokens, so that the large one only checks them, needs at least 1.6 times to be worth trying ([PLAN.md](PLAN.md)).
+- **On stories110M, reading 5 at once is 2.75 times as fast per token with 8-bit weights and 1.66 times with 4-bit weights.** A small model that guesses 4 tokens, so that the large one only checks them, needs at least 1.6 times to be worth trying, or nearer 1.7 when all its work is counted ([PLAN.md](PLAN.md)). So with 8-bit weights there is room, and with 4-bit weights a gain is doubtful.
 - **Together, 8-bit weights are faster than 4-bit ones on stories110M too.** One by one it is the other way round. Probably 8-bit weights wait for memory then, and together they wait less, while 4-bit ones still have to be unpacked.
 - One by one and 5 at once include the logits for every token. 16 at once is how a prompt is read, with only the last logits of each group, which is less work.
 - Prompts are now read in groups, so the prompt speeds in the other sections are out of date. llama.cpp was not measured again.
-- Measured on 2026-12-30 at commit `016aa43` on the same Mac, **on battery** (76 to 74%), low power mode off. The 8-bit and 4-bit weights ran in a random order, the 32-bit ones right after them in a session of their own. A check every 5 seconds found another program using more than a quarter of a core 16 times in about 9 minutes, once a whole core. No run was repeated or left out, and some of the lowest speeds may come from that.
+- Measured on 2026-12-30 at commit `016aa43` on the same Mac, **on battery** (76 to 74%), low power mode off. The 8-bit and 4-bit weights ran in a random order, the 32-bit ones right after them in a session of their own. Other programs were checked every 5 seconds for about 9 minutes. In 14 checks some used more than a quarter of a core each, at worst about 1.9 cores together. No run was repeated or left out, and some of the lowest speeds may come from that.
 
 ### Commands
 
@@ -205,7 +205,7 @@ make build/convert
 ./build/convert models/stories15M.bin models/stories15M.q8      # the same for stories110M
 ./build/convert models/stories15M.bin models/stories15M.q4 4    # 4-bit
 python3 tools/bench.py --kernel neon --threads 3 models/stories15M.q8 models/stories110M.q8           # cold, about 2 minutes; .q4 for 4-bit
-python3 tools/bench.py --kernel neon --threads 3 --runs 9 models/stories15M.q8 models/stories110M.q8 models/stories15M.q4 models/stories110M.q4   # reading several at once, about 8 minutes
+python3 tools/bench.py --kernel neon --threads 3 --runs 9 models/stories15M.q8 models/stories110M.q8 models/stories15M.q4 models/stories110M.q4   # reading several at once, about 8 minutes; for 32-bit: --kernel accelerate and the .bin files
 make build/loss
 ./build/loss models/stories15M.bin models/tokenizer.bin models/TinyStories-valid.txt 100 accelerate 3  # quality loss; neon for 8-bit and 4-bit
 ```
