@@ -7,7 +7,7 @@
 #include <stdlib.h>
 
 enum {
-    // Fewer multiplications than this stay on one thread. Set by speed on stories15M, one token at a time:
+    // Matrices with fewer weights than this stay on one thread. Set by speed on stories15M, one token at a time:
     // from 2^17 on, its attention is no longer shared; below 2^16 nothing more is gained.
     SMALLEST_SHARED = 1 << 16,
     SPINS = 1 << 16, // roughly how long a worker watches for the next job before it sleeps
@@ -86,7 +86,9 @@ static void start_job(struct team *t) {
 }
 
 void team_multiply(struct team *t, float *out, struct matrix w, struct matrix x, int rows, int cols, int inputs) {
-    if (t->threads == 1 || (long)rows * cols * inputs < SMALLEST_SHARED) {
+    // Accelerate rounds differently when the rows are split, so `inputs` must not decide about it: tokens read
+    // together have to give the same logits as one by one.
+    if (t->threads == 1 || (long)rows * cols < SMALLEST_SHARED) {
         t->matvec(out, rows, w, x, rows, cols, inputs);
         return;
     }

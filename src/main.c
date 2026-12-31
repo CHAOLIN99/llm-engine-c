@@ -153,8 +153,11 @@ int main(int argc, char **argv) {
     if (!team) {
         fail(kernel, "not a kernel for this model, or its threads could not start");
     }
-    if (!session_open(&s, &m, team) || (o.draft && !session_open(&small, &draft, team))) {
+    if (!session_open(&s, &m, team)) {
         fail(o.model, "not enough memory");
+    }
+    if (o.draft && !session_open(&small, &draft, team)) {
+        fail(o.draft, "not enough memory");
     }
     tell(&s, o.draft ? &small : NULL, &t, &o);
     if (o.draft) {
