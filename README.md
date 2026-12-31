@@ -177,6 +177,25 @@ Measured in a third session, with the 32-bit and 8-bit weights again for compari
 - Reading a prompt with 3 threads: 5,966 and 749 tokens per second, against 7,212 and 496 with 8-bit weights.
 - Measured on 2026-12-29 at commit `9ed3b58` on the same Mac, cold, on mains power with a full battery, thread counts in a random order. A setting was measured again when another program used more than half a core during it, whatever the speed; the table has the first run of each in which a check every 5 seconds saw no such program. Two of them had to wait until the others were done. Shorter disturbances can be missed, and the 10-thread row may contain one. The other runs of the day, disturbed or with the battery still charging, are in [results/](results/) too.
 
+### Reading several tokens at once
+
+The engine can read up to 16 tokens together, so that they share the work of loading the weights. Tokens per second for reading 128 tokens, 3 threads, cold. Median of 9 runs, with the lowest and highest in brackets.
+
+| Weights | One by one | 5 at once | 5 at once against one by one | 16 at once |
+|---|---|---|---|---|
+| stories15M, 32-bit | 1,414 (1,400-1,454) | 3,295 (3,263-3,359) | 2.33 times | 6,452 (6,287-7,155) |
+| stories15M, 8-bit | 6,950 (2,925-7,136) | 8,291 (6,633-8,406) | 1.19 times | 11,761 (8,799-12,039) |
+| stories15M, 4-bit | 6,109 (6,072-6,159) | 6,879 (6,720-6,927) | 1.13 times | 10,739 (10,390-10,838) |
+| stories110M, 32-bit | 215 (189-218) | 483 (481-488) | 2.24 times | 939 (929-945) |
+| stories110M, 8-bit | 488 (483-494) | 1,342 (1,291-1,367) | 2.75 times | 1,776 (1,715-1,789) |
+| stories110M, 4-bit | 741 (663-770) | 1,231 (1,178-1,239) | 1.66 times | 1,503 (1,310-1,520) |
+
+- **On stories110M, reading 5 at once is 2.75 times as fast per token with 8-bit weights and 1.66 times with 4-bit weights.** A small model that guesses 4 tokens, so that the large one only checks them, needs at least 1.6 times to be worth trying, or nearer 1.7 when all its work is counted ([PLAN.md](PLAN.md)). So with 8-bit weights there is room, and with 4-bit weights a gain is doubtful.
+- **Together, 8-bit weights are faster than 4-bit ones on stories110M too.** One by one it is the other way round. Probably 8-bit weights wait for memory then, and together they wait less, while 4-bit ones still have to be unpacked.
+- One by one and 5 at once include the logits for every token. 16 at once is how a prompt is read, with only the last logits of each group, which is less work.
+- Prompts are now read in groups, so the prompt speeds in the other sections are out of date. llama.cpp was not measured again.
+- Measured on 2026-12-30 at commit `016aa43` on the same Mac, **on battery** (76 to 74%), low power mode off. The 8-bit and 4-bit weights ran in a random order, the 32-bit ones right after them in a session of their own. Other programs were checked every 5 seconds for about 9 minutes. In 14 checks some used more than a quarter of a core each, at worst about 1.9 cores together. No run was repeated or left out, and some of the lowest speeds may come from that.
+
 ### Commands
 
 ```bash
@@ -186,6 +205,7 @@ make build/convert
 ./build/convert models/stories15M.bin models/stories15M.q8      # the same for stories110M
 ./build/convert models/stories15M.bin models/stories15M.q4 4    # 4-bit
 python3 tools/bench.py --kernel neon --threads 3 models/stories15M.q8 models/stories110M.q8           # cold, about 2 minutes; .q4 for 4-bit
+python3 tools/bench.py --kernel neon --threads 3 --runs 9 models/stories15M.q8 models/stories110M.q8 models/stories15M.q4 models/stories110M.q4   # reading several at once, about 8 minutes; for 32-bit: --kernel accelerate and the .bin files
 make build/loss
 ./build/loss models/stories15M.bin models/tokenizer.bin models/TinyStories-valid.txt 100 accelerate 3  # quality loss; neon for 8-bit and 4-bit
 ```
