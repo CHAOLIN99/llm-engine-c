@@ -51,7 +51,7 @@ Tokens per second when generating. Median of 5 measurements, with the lowest and
 - **llama.cpp is faster at every weight size, also with its best thread count next to ours.** On stories110M it leads by 6% with 32-bit, 51% with 8-bit and 42% with 4-bit weights; on stories15M by 13%, 53% and 90%.
 - **At 32 bits, llama2.c and this engine are close with 1 thread each:** this engine is 5% faster on stories110M and 6% slower on stories15M. With 3 threads it is 44% and 22% faster.
 - **Hot, 3 threads are slower than 1 with 32-bit weights,** on both models. Small weights stay the fastest: 4-bit ones lead on both models then. Each setting was heated once, for 10 minutes.
-- **llama.cpp reads prompts 8.5 to 35 times as fast,** depending on the model and the weights, with its best thread count against 3 threads here. It reads the whole prompt at once, this engine one token at a time.
+- **llama.cpp reads prompts 8.5 to 35 times as fast,** depending on the model and the weights, with its best thread count against 3 threads here. It reads the whole prompt at once; this engine still read one token at a time then.
 
 <details>
 <summary>The other engines with every setting, cold</summary>
