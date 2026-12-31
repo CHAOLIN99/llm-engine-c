@@ -9,20 +9,22 @@
 #include "sample.h"
 #include "tokenizer.h"
 
-static const int PROMPT_TOKENS = 128;
-static const int GENERATED_TOKENS = 200;
+enum { PROMPT_TOKENS = 8 * MOST_TOKENS, GENERATED_TOKENS = 200 };
 
 static double now(void) {
     return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9;
 }
 
 static double read_prompt(struct session *s) {
-    const double start = now();
-    int position = 0;
-    for (; position < PROMPT_TOKENS; position++) {
-        forward(s, position % s->model->vocab, position); // which tokens they are does not change the work
+    int tokens[PROMPT_TOKENS];
+    for (int i = 0; i < PROMPT_TOKENS; i++) {
+        tokens[i] = i % s->model->vocab; // which tokens they are does not change the work
     }
-    return position / (now() - start);
+    const double start = now();
+    for (int i = 0; i < PROMPT_TOKENS; i += MOST_TOKENS) {
+        forward(s, tokens + i, MOST_TOKENS, i, 1);
+    }
+    return (double)PROMPT_TOKENS / (now() - start);
 }
 
 static double generate(struct session *s) {
@@ -31,7 +33,7 @@ static double generate(struct session *s) {
     const double start = now();
     int position = 0;
     for (; position < GENERATED_TOKENS; position++) {
-        token = sample(&likeliest, forward(s, token, position), s->model->vocab);
+        token = sample(&likeliest, forward(s, &token, 1, position, 1), s->model->vocab);
     }
     return position / (now() - start);
 }
