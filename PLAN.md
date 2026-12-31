@@ -99,7 +99,7 @@ stories15M guesses the next tokens, and stories110M checks them all at once. The
 - [x] Multiply several inputs by one matrix, with the plain loops.
 - [x] The same with the fast kernels for 8-bit and 4-bit weights, bit for bit the same as the plain one.
 - [x] Read prompts in groups of tokens.
-- [ ] Record the speed of that, measured on `main`: one by one, 16 at once for prompts, and 5 at once with the logits for each, which checking 4 guesses needs. If 5 at once are less than 1.6 times as fast per token as one by one, stop and show the owner.
+- [x] Record the speed of that, measured on `main`: one by one, 16 at once for prompts, and 5 at once with the logits for each, which checking 4 guesses needs. If 5 at once are less than 1.6 times as fast per token as one by one, stop and show the owner.
 - [ ] A draft model as an option, always taking the likeliest token. A test checks that the text is the same without it.
 - [ ] Record 1, 2, 4 and 8 guesses, also if they turn out slower.
 - [ ] Random sampling with a draft model. The same seed may then give another story than without it.
