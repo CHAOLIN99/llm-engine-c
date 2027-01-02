@@ -196,6 +196,25 @@ The engine can read up to 16 tokens together, so that they share the work of loa
 - Prompts are now read in groups, so the prompt speeds in the other sections are out of date. llama.cpp was not measured again.
 - Measured on 2026-12-30 at commit `016aa43` on the same Mac, **on battery** (76 to 74%), low power mode off. The 8-bit and 4-bit weights ran in a random order, the 32-bit ones right after them in a session of their own. Other programs were checked every 5 seconds for about 9 minutes. In 14 checks some used more than a quarter of a core each, at worst about 1.9 cores together. No run was repeated or left out, and some of the lowest speeds may come from that.
 
+### Guessing with a smaller model
+
+With `-d`, stories15M guesses the next tokens and stories110M checks them all at once. The text stays the same. Tokens per second when generating, 3 threads, cold. Median of 5 measurements, with the lowest and highest in brackets. A check is one reading of the large model; what it adds is the right guesses and one token of its own.
+
+| Guesses | 8-bit | Tokens per check | 4-bit | Tokens per check |
+|---|---|---|---|---|
+| none | 444 (443-445) | 1 | 651 (645-655) | 1 |
+| 1 | 558 (555-559) | 1.82 | **699 (696-700)** | 1.79 |
+| 2 | 623 (621-626) | 2.53 | 683 (681-685) | 2.42 |
+| 3 | **641 (639-643)** | 3.10 | 632 (629-633) | 2.93 |
+| 4 (the default) | 621 (620-624) | 3.57 | 549 (545-549) | 3.33 |
+| 8 | 523 (521-524) | 4.81 | 407 (404-407) | 4.21 |
+
+- **With 8-bit weights it is up to 1.44 times as fast, with 3 guesses.** That is nearly the speed of 4-bit weights without guesses (651), with the lower loss of 8-bit weights: 0.6076 against 0.6163 per token. It needs the weights of both models, 125 MB against 63 MB.
+- **With 4-bit weights the gain is small, 7% with 1 guess, and 3 or more guesses are slower than none.** Reading several tokens at once saves less time there (see the section above).
+- **More guesses are not better.** Each further guess is right less often, but costs the same.
+- Both models have the same size of weights. The speeds are for 6 short prompts, with up to 200 tokens after each, always the likeliest token. Other texts are easier or harder to guess.
+- Measured on 2027-01-01 at commit `8236dc8` on the same Mac, on mains power **while the battery was charging** (from about 60 to 84%), in a random order. `compare.py` normally asks for a full battery; a copy without that condition was used, with the owner's agreement. A measurement was repeated when other programs used more than a quarter of a core during it, whatever its speed. That happened 17 times; those runs are in [results/](results/) too.
+
 ### Commands
 
 ```bash
@@ -206,6 +225,7 @@ make build/convert
 ./build/convert models/stories15M.bin models/stories15M.q4 4    # 4-bit
 python3 tools/bench.py --kernel neon --threads 3 models/stories15M.q8 models/stories110M.q8           # cold, about 2 minutes; .q4 for 4-bit
 python3 tools/bench.py --kernel neon --threads 3 --runs 9 models/stories15M.q8 models/stories110M.q8 models/stories15M.q4 models/stories110M.q4   # reading several at once, about 8 minutes; for 32-bit: --kernel accelerate and the .bin files
+python3 tools/compare.py --draft models/stories15M models/stories110M   # guesses, about 20 minutes on a quiet Mac
 make build/loss
 ./build/loss models/stories15M.bin models/tokenizer.bin models/TinyStories-valid.txt 100 accelerate 3  # quality loss; neon for 8-bit and 4-bit
 ```
