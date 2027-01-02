@@ -198,7 +198,7 @@ The engine can read up to 16 tokens together, so that they share the work of loa
 
 ### Guessing with a smaller model
 
-With `-d`, stories15M guesses the next tokens and stories110M checks them all at once. The text stays the same. Tokens per second when generating, 3 threads, cold. Median of 5 measurements, with the lowest and highest in brackets. A check is one reading of the large model; what it adds is the right guesses and one token of its own.
+With `-d` and `-t 0`, stories15M guesses the next tokens and stories110M checks them all at once. The text stays the same. Tokens per second when generating, 3 threads, cold. Median of 5 measurements, with the lowest and highest in brackets. A check is one reading of the large model; what it adds is the right guesses and one token of its own.
 
 | Guesses | 8-bit | Tokens per check | 4-bit | Tokens per check |
 |---|---|---|---|---|
@@ -210,8 +210,8 @@ With `-d`, stories15M guesses the next tokens and stories110M checks them all at
 | 8 | 523 (521-524) | 4.81 | 407 (404-407) | 4.21 |
 
 - **With 8-bit weights it is up to 1.44 times as fast, with 3 guesses.** That is nearly the speed of 4-bit weights without guesses (651), with the lower loss of 8-bit weights: 0.6076 against 0.6163 per token. It needs the weights of both models, 125 MB against 63 MB.
-- **With 4-bit weights the gain is small, 7% with 1 guess, and 3 or more guesses are slower than none.** Reading several tokens at once saves less time there (see the section above).
-- **More guesses are not better.** Each further guess is right less often, but costs the same.
+- **With 4-bit weights the gain is small, 7% with 1 guess, and 3 or more guesses are slower than none.** Probably because reading several tokens at once saves less time there (see the section above).
+- **More guesses help only up to a point.** A guess counts only if all before it were right, so each further one counts less often, while it still costs time.
 - Both models have the same size of weights. The speeds are for 6 short prompts, with up to 200 tokens after each, always the likeliest token. Other texts are easier or harder to guess.
 - Measured on 2027-01-01 at commit `8236dc8` on the same Mac, on mains power **while the battery was charging** (from about 60 to 84%), in a random order. `compare.py` normally asks for a full battery; a copy without that condition was used, with the owner's agreement. A measurement was repeated when other programs used more than a quarter of a core during it, whatever its speed. That happened 17 times; those runs are in [results/](results/) too.
 
