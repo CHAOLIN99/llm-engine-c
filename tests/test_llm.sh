@@ -35,6 +35,11 @@ case $story in "qqqq"?*) ;; *) fail "the story does not start with the prompt" ;
 # Without stopping at the end of the story it would fill all 512 positions, over 900 characters.
 tell -t 0 -i "They all lived happily ever after."
 [ ${#story} -lt 600 ] || fail "the story did not stop at its end"
+ended=$story
+for guesses in 1 2 4 8; do # the end must also be seen in the middle of the guesses
+  tell -t 0 -i "They all lived happily ever after." -d $MODEL -g $guesses
+  [ "$story" = "$ended" ] || fail "the story ends differently with $guesses guesses"
+done
 
 tell -t 0 -i "A cat"    # goes on until all 512 positions are full
 tell -p 1 -n 3         # every token is a candidate
