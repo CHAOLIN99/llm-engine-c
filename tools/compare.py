@@ -3,7 +3,7 @@
 Usage: python3 tools/compare.py [--hot] [--quick] [--draft MODEL] [--out FILE] model...
 
 A model is a path without its ending, such as models/stories15M. Its 8-bit (.q8) and 4-bit (.q4) versions must be
-next to it. llama2.c and llama.cpp come from scripts/get-engines.sh; --hot and --quick do without them.
+next to it. llama2.c and llama.cpp come from scripts/get-engines.sh; --hot, --quick and --draft do without them.
 
 Cold: 5 rounds. Each measures every engine with every model once, in a new random order. One measurement starts the
 program again and again for 3 seconds, because a single start is over before a disturbance shows; its result is the

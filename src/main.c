@@ -108,12 +108,9 @@ static void tell(struct session *large, struct session *small, const struct toke
     bool ended = false; // the training stories were separated by begin tokens
     for (int last = given; last < limit && !ended;) {
         const int end = last + generate(&g, tokens, last, limit);
-        for (; last < end && !ended; last++) {
-            const int next = tokens[last + 1];
-            ended = next == TOKEN_BEGIN || next == TOKEN_END;
-            if (!ended) {
-                fwrite(text, 1, (size_t)tokenizer_decode(t, tokens[last], next, text), stdout);
-            }
+        ended = tokens[end] == TOKEN_BEGIN || tokens[end] == TOKEN_END;
+        for (; last < end - ended; last++) {
+            fwrite(text, 1, (size_t)tokenizer_decode(t, tokens[last], tokens[last + 1], text), stdout);
         }
         fflush(stdout);
     }
@@ -135,7 +132,7 @@ int main(int argc, char **argv) {
     struct model m;
     struct model draft;
     struct tokenizer t;
-    struct session s;
+    struct session large;
     struct session small;
     open_model(&m, o.model);
     if (o.draft) {
@@ -153,18 +150,18 @@ int main(int argc, char **argv) {
     if (!team) {
         fail(kernel, "not a kernel for this model, or its threads could not start");
     }
-    if (!session_open(&s, &m, team)) {
+    if (!session_open(&large, &m, team)) {
         fail(o.model, "not enough memory");
     }
     if (o.draft && !session_open(&small, &draft, team)) {
         fail(o.draft, "not enough memory");
     }
-    tell(&s, o.draft ? &small : NULL, &t, &o);
+    tell(&large, o.draft ? &small : NULL, &t, &o);
     if (o.draft) {
         session_close(&small);
         model_close(&draft);
     }
-    session_close(&s);
+    session_close(&large);
     team_close(team);
     tokenizer_close(&t);
     model_close(&m);

@@ -42,12 +42,10 @@ static void write_story(struct total *total, struct generator g, const int *prom
     const int limit = last + ADDED;
     const double start = now();
     for (bool ended = false; last < limit && !ended; total->checks++) {
-        const int end = last + generate(&g, tokens, last, limit);
-        while (last < end && !ended) {
-            last++;
-            total->tokens++;
-            ended = tokens[last] == TOKEN_BEGIN || tokens[last] == TOKEN_END;
-        }
+        const int added = generate(&g, tokens, last, limit);
+        last += added;
+        total->tokens += added;
+        ended = tokens[last] == TOKEN_BEGIN || tokens[last] == TOKEN_END;
     }
     total->seconds += now() - start;
 }
