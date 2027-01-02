@@ -135,7 +135,7 @@ int main(int argc, char **argv) {
     struct model m;
     struct model draft;
     struct tokenizer t;
-    struct session s;
+    struct session large;
     struct session small;
     open_model(&m, o.model);
     if (o.draft) {
@@ -153,18 +153,18 @@ int main(int argc, char **argv) {
     if (!team) {
         fail(kernel, "not a kernel for this model, or its threads could not start");
     }
-    if (!session_open(&s, &m, team)) {
+    if (!session_open(&large, &m, team)) {
         fail(o.model, "not enough memory");
     }
     if (o.draft && !session_open(&small, &draft, team)) {
         fail(o.draft, "not enough memory");
     }
-    tell(&s, o.draft ? &small : NULL, &t, &o);
+    tell(&large, o.draft ? &small : NULL, &t, &o);
     if (o.draft) {
         session_close(&small);
         model_close(&draft);
     }
-    session_close(&s);
+    session_close(&large);
     team_close(team);
     tokenizer_close(&t);
     model_close(&m);
