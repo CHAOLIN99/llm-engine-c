@@ -1,5 +1,7 @@
 #include "generate.h"
 
+#include "tokenizer.h"
+
 static int smaller(int a, int b) {
     return a < b ? a : b;
 }
@@ -31,10 +33,10 @@ int generate(struct generator *g, int *tokens, int last, int limit) {
     int count = 0;
     for (bool right = true; right; count++) {
         const int token = sample(g->sampler, logits + (long)count * vocab, vocab);
-        right = count < guesses && token == next[count];
+        right = count < guesses && token == next[count] && token != TOKEN_BEGIN && token != TOKEN_END;
         next[count] = token;
     }
-    // What was read after a wrong guess does not count.
+    // What was read after the last token kept does not count.
     g->large_read = last + count;
     g->small_read = smaller(g->small_read, last + count);
     return count;

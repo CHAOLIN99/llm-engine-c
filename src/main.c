@@ -108,12 +108,9 @@ static void tell(struct session *large, struct session *small, const struct toke
     bool ended = false; // the training stories were separated by begin tokens
     for (int last = given; last < limit && !ended;) {
         const int end = last + generate(&g, tokens, last, limit);
-        for (; last < end && !ended; last++) {
-            const int next = tokens[last + 1];
-            ended = next == TOKEN_BEGIN || next == TOKEN_END;
-            if (!ended) {
-                fwrite(text, 1, (size_t)tokenizer_decode(t, tokens[last], next, text), stdout);
-            }
+        ended = tokens[end] == TOKEN_BEGIN || tokens[end] == TOKEN_END;
+        for (; last < end - ended; last++) {
+            fwrite(text, 1, (size_t)tokenizer_decode(t, tokens[last], tokens[last + 1], text), stdout);
         }
         fflush(stdout);
     }

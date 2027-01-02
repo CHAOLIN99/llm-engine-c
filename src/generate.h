@@ -16,7 +16,8 @@ struct generator {
 };
 
 // tokens[0] to tokens[last] are the text so far. Adds at least one token after them, and none after
-// tokens[limit]. Returns how many. Needs last < limit <= the large model's context.
+// tokens[limit] or after adding a begin or end token, where a story ends. Returns how many.
+// Needs last < limit <= the large model's context.
 int generate(struct generator *g, int *tokens, int last, int limit);
 
 #endif
